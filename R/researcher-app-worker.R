@@ -11,7 +11,8 @@ tempest_researcher_worker <- function(
   graft_store_path = NULL,
   graft_store_handoff = NULL,
   memory_purpose = "research",
-  memory_eligible = NULL
+  memory_eligible = NULL,
+  retriever = NULL
 ) {
   if (identical(kind, "discover")) {
     servers <- tempest_researcher_app_strings(
@@ -115,6 +116,9 @@ tempest_researcher_worker <- function(
   )
   if (!is.null(knowledge)) {
     run_args$knowledge <- knowledge
+  }
+  if (!is.null(retriever)) {
+    run_args$retriever <- retriever
   }
   result <- do.call(tempest_researcher_app_run_research, run_args)
   output <- list(
