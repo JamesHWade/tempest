@@ -73,6 +73,11 @@
 #' host store. The temporary copy is removed when the job ends. Embedding
 #' functions must work in a fresh R process without captured open connections.
 #'
+#' A deployment that owns its evidence sources sets the
+#' `tempest.shiny.retriever` option described in [tempest_app()]. The app calls
+#' it in the Shiny process when a research run starts and hands the retriever
+#' to that run's worker, so it must survive serialization to a fresh R process.
+#'
 #' @return Invisibly, the result of [shiny::runApp()].
 #' @examples
 #' \dontrun{
@@ -416,7 +421,8 @@ tempest_researcher_app_server <- function(
               NULL
             }
           }
-          controller$start(req_payload)
+          retriever <- tempest_shiny_host_retriever(config, session)
+          controller$start(req_payload, retriever = retriever)
         },
         "Research could not start. Check the topic, model, and run limits; rediscover changed MCP tools, and wait for any active job to finish."
       )

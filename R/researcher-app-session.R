@@ -154,7 +154,7 @@ TempestResearcherAppSession <- R6::R6Class(
         request = list(servers = servers)
       )
     },
-    start = function(request) {
+    start = function(request, retriever = NULL) {
       private$assert_open()
       request <- tempest_researcher_app_validate_request(request)
       expert_limit <- min(10L, private$config@max_active_experts)
@@ -170,7 +170,8 @@ TempestResearcherAppSession <- R6::R6Class(
       }
       private$launch(
         kind = "research",
-        request = request
+        request = request,
+        retriever = retriever
       )
     },
     poll = function() {
@@ -382,7 +383,7 @@ TempestResearcherAppSession <- R6::R6Class(
       private$release()
       invisible(NULL)
     },
-    prepare_work_payload = function(kind, request, token) {
+    prepare_work_payload = function(kind, request, token, retriever = NULL) {
       if (identical(kind, "research")) {
         job_dir <- file.path(
           private$output_dir,
@@ -424,6 +425,7 @@ TempestResearcherAppSession <- R6::R6Class(
         }
         work$config <- handoff$config
         work$ragnar_handoff <- handoff$handoff
+        work$retriever <- retriever
         if (!is.null(private$graft_store_handoff)) {
           work$graft_store_handoff <- private$graft_store_handoff
           work$memory_purpose <- private$memory_purpose
@@ -439,7 +441,7 @@ TempestResearcherAppSession <- R6::R6Class(
       }
       work
     },
-    launch = function(kind, request) {
+    launch = function(kind, request, retriever = NULL) {
       if (identical(private$status, "running")) {
         tempest_researcher_app_abort(
           "This researcher session already has an active worker.",
@@ -476,7 +478,7 @@ TempestResearcherAppSession <- R6::R6Class(
         private$session_dir,
         paste0(token, ".jsonl")
       )
-      work <- private$prepare_work_payload(kind, request, token)
+      work <- private$prepare_work_payload(kind, request, token, retriever)
       if (is.null(work)) {
         return(invisible(self$snapshot()))
       }
