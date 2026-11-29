@@ -214,6 +214,32 @@ test_that("verification validates the complete evidence set before providers", {
   )
 })
 
+test_that("verified and span-less claims leave a workspace intact", {
+  workspace <- tempest_research_workspace()
+  fixture <- test_add_verifiable_claim(workspace)
+  workspace$add_proposed_claim(tempest_claim(
+    "Claim without a span",
+    source_ids = fixture$claim@source_ids,
+    claim_id = "claim.no-span"
+  ))
+  judge <- fake_chat(
+    structured = list(list(
+      status = "supported",
+      score = 0.9,
+      rationale = "Direct support."
+    ))
+  )
+
+  tempest_verify_claims(workspace, verifier = judge)
+
+  expect_length(workspace$list_claim_supports(), 1L)
+  expect_identical(
+    workspace$get_proposed_claim("claim.no-span")@verification_status,
+    "unverified"
+  )
+  expect_no_error(workspace$validate_integrity())
+})
+
 test_that("verification rejects unsafe metadata before provider use", {
   workspace <- tempest_research_workspace()
   test_add_verifiable_claim(workspace)

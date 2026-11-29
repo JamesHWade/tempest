@@ -946,6 +946,13 @@ TempestDeputyChatAdapter <- R6::R6Class(
       state <- private$tempest_state
       messages <- list(...)
       record <- tempest_deputy_adapter_begin(state, messages, run_context)
+      # Deputy's synchronous chat may resolve its own `chat_async()`. That
+      # nested call belongs to this completion, so it must not open another.
+      private$sync_chat_depth <- private$sync_chat_depth + 1L
+      on.exit(
+        private$sync_chat_depth <- private$sync_chat_depth - 1L,
+        add = TRUE
+      )
       response <- tryCatch(
         tempest_deputy_adapter_activate(
           state,
@@ -967,6 +974,12 @@ TempestDeputyChatAdapter <- R6::R6Class(
     ) {
       tool_mode <- match.arg(tool_mode)
       messages <- list(...)
+      if (private$sync_chat_depth > 0L) {
+        return(do.call(
+          super$chat_async,
+          c(messages, list(tool_mode = tool_mode, run_context = run_context))
+        ))
+      }
       stream <- do.call(
         self$stream_async,
         c(
@@ -1067,7 +1080,7 @@ TempestDeputyChatAdapter <- R6::R6Class(
       private$tempest_state$permission_reference
     }
   ),
-  private = list(tempest_state = NULL)
+  private = list(tempest_state = NULL, sync_chat_depth = 0L)
 )
 
 tempest_deputy_chat_adapter <- function(

@@ -995,8 +995,21 @@ ResearchWorkspace <- R6::R6Class(
             \(support) identical(support@claim_id, claim_id),
             supports
           )
-          expected <- private$aggregate_claim_support(claim_supports)
           claim <- private$claims_value[[claim_id]]
+          # A claim with no exact evidence span takes no part in
+          # verification and stays unverified.
+          if (length(claim_supports) == 0L) {
+            if (
+              !identical(claim@verification_status, "unverified") ||
+                !is.na(claim@support_score)
+            ) {
+              tempest_research_workspace_abort(
+                "A claim with no support records must remain unverified."
+              )
+            }
+            next
+          }
+          expected <- private$aggregate_claim_support(claim_supports)
           if (
             !identical(claim@verification_status, expected$status) ||
               !isTRUE(all.equal(
