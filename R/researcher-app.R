@@ -186,6 +186,10 @@ tempest_researcher_app_controller <- function(...) {
   TempestResearcherAppSession$new(...)
 }
 
+tempest_researcher_update_task_button <- function(id, state, session) {
+  bslib::update_task_button(id, state = state, session = session)
+}
+
 tempest_researcher_app_server <- function(
   config,
   tools,
@@ -328,15 +332,18 @@ tempest_researcher_app_server <- function(
       state(value)
       invisible(value)
     }
-    shiny::observe({
-      current <- state()
+    sync_run_button <- function(current) {
       running_research <- identical(current$status, "running") &&
         identical(current$kind, "research")
-      bslib::update_task_button(
+      tempest_researcher_update_task_button(
         "run",
         state = if (running_research) "busy" else "ready",
         session = session
       )
+      invisible(running_research)
+    }
+    shiny::observe({
+      sync_run_button(state())
     })
     attempt <- function(action, message) {
       notice(NULL)
@@ -385,7 +392,7 @@ tempest_researcher_app_server <- function(
     })
 
     shiny::observeEvent(input$run, {
-      attempt(
+      current <- attempt(
         function() {
           available <- catalog()
           selected_mcp <- input$selected_mcp %||% character()
@@ -430,6 +437,11 @@ tempest_researcher_app_server <- function(
         },
         "Research could not start. Check the topic, model, and run limits; rediscover changed MCP tools, and wait for any active job to finish."
       )
+      running_research <- identical(current$status, "running") &&
+        identical(current$kind, "research")
+      if (!running_research) {
+        sync_run_button(current)
+      }
     })
 
     shiny::observeEvent(input$cancel, {
