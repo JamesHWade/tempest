@@ -921,17 +921,41 @@ TempestDeputyChatAdapter <- R6::R6Class(
       state <- private$tempest_state
       messages <- list(...)
       record <- tempest_deputy_adapter_begin(state, messages, run_context)
+      # deputy::Agent$chat() delegates to self$chat_async() since deputy
+      # 0.0.0.9007, which would re-enter this subclass's chat_async() override
+      # and start a second completion record. Drive super$stream() directly.
       response <- tryCatch(
         tempest_deputy_adapter_activate(
           state,
           record$completion_id,
-          do.call(super$chat, c(messages, list(echo = echo)))
+          {
+            source <- do.call(
+              super$stream,
+              c(messages, list(stream = "content"))
+            )
+            chunks <- character()
+            repeat {
+              chunk <- source()
+              if (coro::is_exhausted(chunk)) {
+                break
+              }
+              text <- tempest_deputy_adapter_content_text(chunk)
+              if (nzchar(text)) {
+                chunks <- c(chunks, text)
+              }
+            }
+            paste(chunks, collapse = "")
+          }
         ),
         error = function(error) tempest_deputy_adapter_fail(state, record)
       )
-      tempest_deputy_adapter_guard(
+      out <- tempest_deputy_adapter_guard(
         tempest_deputy_adapter_finish(state, record, response)
       )
+      if (!identical(echo, "none") && !isFALSE(echo) && !is.null(echo)) {
+        cat(out, "\n", sep = "")
+      }
+      out
     },
 
     chat_async = function(

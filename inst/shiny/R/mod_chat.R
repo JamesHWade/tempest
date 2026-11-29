@@ -54,32 +54,35 @@ mod_chat_ui <- function(id, config_ui, allow_user_experts = FALSE) {
 }
 
 chat_session_greeting_ui <- function(ns, allow_user_experts = FALSE) {
-  research_options <- shiny::tags$details(
+  # shinychat sanitizes greeting HTML and strips <template> elements used by
+  # bslib::popover(), so we use a native Bootstrap 5 dropdown menu here.
+  research_options <- shiny::div(
     id = ns("research_options_popover"),
-    class = "tempest-chat-details tempest-chat-research-options-details",
-    shiny::tags$summary(
+    class = "dropdown tempest-chat-dropdown",
+    shiny::tags$button(
       id = ns("research_options"),
-      class = "bslib-toolbar-input-button tempest-chat-details-summary",
+      type = "button",
+      class = "btn btn-outline-secondary btn-sm dropdown-toggle tempest-chat-options-btn",
+      `data-bs-toggle` = "dropdown",
+      `data-bs-auto-close` = "outside",
+      `aria-expanded` = "false",
       `aria-controls` = ns("research_options_panel"),
-      shiny::icon("sliders"),
-      shiny::span(
-        class = "bslib-toolbar-label visually-hidden",
-        "Research options"
-      ),
-      shiny::div(style = "display:contents;", "Research options")
+      shiny::icon("sliders", class = "me-1"),
+      "Research options"
     ),
     shiny::div(
       id = ns("research_options_panel"),
-      class = "tempest-chat-details-panel tempest-chat-research-options",
-      shiny::checkboxInput(
+      class = "dropdown-menu p-3 shadow-sm tempest-chat-research-options",
+      shiny::h6(class = "dropdown-header px-0 pt-0", "Research options"),
+      bslib::input_switch(
         ns("warmup"),
         "Orient experts before chat",
-        FALSE
+        value = FALSE
       ),
-      shiny::checkboxInput(
+      bslib::input_switch(
         ns("suggest"),
         "Suggest follow-up questions",
-        TRUE
+        value = TRUE
       ),
       shiny::p(
         class = "small text-body-secondary mb-0",

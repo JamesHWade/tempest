@@ -30,7 +30,7 @@ tempest_graft_memory_status_badge <- function(status, stream = NULL) {
     withdrawn = "bg-secondary-subtle text-secondary-emphasis",
     provisional = "bg-info-subtle text-info-emphasis",
     unknown = "bg-warning-subtle text-warning-emphasis",
-    "bg-light text-muted"
+    "bg-body-secondary text-body-secondary"
   )
   shiny::tags$span(
     class = paste("badge rounded-pill", tone),

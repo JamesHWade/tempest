@@ -1,31 +1,19 @@
-/* Co-STORM evidence and reading surfaces.
+/* Co-STORM evidence, transcript, and report reading surfaces.
  *
- * The bundled app loads this file alongside its bslib theme. Keep colors tied
- * to Bootstrap variables so the panels remain legible in light and dark mode.
+ * Driven entirely by Bootstrap 5 CSS custom properties so light and dark
+ * color modes stay legible without hardcoded color overrides.
  */
 
-:root {
-  --tempest-evidence-ink: var(--bs-body-color, #15293a);
-  --tempest-evidence-teal: var(--bs-primary, #4a90a4);
-  --tempest-evidence-muted: var(--bs-secondary-color, #6c757d);
-  --tempest-evidence-paper: var(--bs-body-bg, #fff);
-  --tempest-evidence-soft: var(--bs-tertiary-bg, #eef3f5);
-  --tempest-evidence-border: var(--bs-border-color, #dee2e6);
-}
-
 .tempest-evidence-card {
-  color: var(--tempest-evidence-ink);
+  color: var(--bs-body-color);
 }
 
-.tempest-evidence-card h2,
-.tempest-evidence-card h3,
-.tempest-evidence-card h4,
 .tempest-report-prose h1,
 .tempest-report-prose h2,
 .tempest-report-prose h3,
 .tempest-report-prose h4 {
-  color: var(--tempest-evidence-ink);
-  font-family: var(--bs-headings-font-family, "Fraunces", Georgia, serif);
+  color: var(--bs-emphasis-color);
+  font-family: var(--tempest-serif);
 }
 
 .tempest-panel-heading {
@@ -39,7 +27,7 @@
   gap: 1rem;
   min-height: 15rem;
   padding: 2.5rem 1.5rem;
-  color: var(--tempest-evidence-muted);
+  color: var(--bs-secondary-color);
   text-align: left;
 }
 
@@ -50,19 +38,11 @@
   flex: 0 0 auto;
   width: 3rem;
   height: 3rem;
-  border: 1px solid color-mix(
-    in srgb,
-    var(--tempest-evidence-teal) 35%,
-    transparent
-  );
+  border: 1px solid var(--bs-primary-border-subtle);
   border-radius: 50%;
-  background: color-mix(
-    in srgb,
-    var(--tempest-evidence-teal) 12%,
-    var(--tempest-evidence-paper)
-  );
-  color: var(--tempest-evidence-teal);
-  font-size: 1.25rem;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  font-size: 1.2rem;
 }
 
 .tempest-evidence-empty-copy {
@@ -70,42 +50,35 @@
 }
 
 .tempest-evidence-empty-title {
-  margin-bottom: .3rem;
+  margin-bottom: 0.3rem;
+  color: var(--bs-emphasis-color);
 }
 
-.tempest-evidence-panel {
+.tempest-evidence-panel,
+.tempest-source-browser .tempest-evidence-table,
+.tempest-facts-browser .tempest-evidence-table {
   min-width: 0;
 }
 
 .tempest-evidence-toolbar-copy {
   display: flex;
   align-items: center;
-  gap: .75rem;
-  padding: .85rem 1rem .1rem;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.1rem;
 }
 
 .tempest-evidence-toolbar-copy p {
   max-width: 52rem;
 }
 
-.tempest-evidence-table [role="grid"],
-.tempest-evidence-table table {
-  color: var(--tempest-evidence-ink);
-}
-
-.tempest-source-browser .tempest-evidence-table,
-.tempest-facts-browser .tempest-evidence-table {
-  min-width: 0;
-}
-
 .tempest-transcript-card {
-  min-height: 30rem;
+  min-height: 28rem;
 }
 
 .tempest-transcript-header,
 .tempest-report-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
@@ -120,20 +93,19 @@
 }
 
 .tempest-transcript-turn {
-  margin: 0 0 .8rem;
-  border: 1px solid var(--tempest-evidence-border);
-  border-left: .28rem solid var(--tempest-evidence-teal);
-  border-radius: var(--bs-border-radius-lg, .5rem);
-  background: var(--tempest-evidence-paper);
-  box-shadow: 0 .125rem .35rem rgba(21, 41, 58, .05);
+  margin: 0 0 0.85rem;
+  border: 1px solid var(--bs-border-color);
+  border-left: 0.25rem solid var(--bs-primary);
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--bs-body-bg);
 }
 
 .tempest-transcript-turn-user {
-  border-left-color: var(--bs-secondary, #6c757d);
+  border-left-color: var(--bs-secondary);
 }
 
 .tempest-transcript-turn-body {
-  padding: .85rem 1rem .95rem;
+  padding: 0.9rem 1.05rem;
 }
 
 .tempest-transcript-turn-header {
@@ -141,21 +113,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: .55rem;
-  color: var(--tempest-evidence-muted);
-  font-size: .85rem;
+  margin-bottom: 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
 }
 
 .tempest-transcript-speaker {
   display: inline-flex;
   align-items: center;
   min-width: 0;
-  color: var(--tempest-evidence-ink);
+  color: var(--bs-emphasis-color);
 }
 
 .tempest-transcript-turn-text {
   max-width: 52rem;
-  line-height: 1.6;
+  line-height: 1.62;
 }
 
 .tempest-transcript-turn-text > :last-child {
@@ -163,20 +135,16 @@
 }
 
 .tempest-transcript-limit {
-  margin: 0 0 .75rem;
-  padding: .45rem .7rem;
-  border-bottom: 1px solid var(--tempest-evidence-border);
-}
-
-.tempest-report-header {
-  align-items: center;
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid var(--bs-border-color);
 }
 
 .tempest-report-downloads {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: .45rem;
+  gap: 0.45rem;
   justify-content: flex-end;
 }
 
@@ -185,66 +153,67 @@
 }
 
 .tempest-report-body {
-  padding: clamp(1rem, 3vw, 3rem);
-  background: var(--tempest-evidence-paper);
+  padding: clamp(1.25rem, 3vw, 2.75rem);
+  background: var(--bs-body-bg);
 }
 
 .tempest-report-reader {
-  max-width: 60rem;
+  max-width: 56rem;
   margin: 0 auto;
 }
 
 .tempest-report-reader-meta {
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid var(--tempest-evidence-border);
+  border-bottom: 1px solid var(--bs-border-color);
 }
 
 .tempest-report-topic {
-  color: var(--tempest-evidence-ink);
+  color: var(--bs-emphasis-color);
   font-size: 1.05rem;
 }
 
 .tempest-report-prose {
-  max-width: 52rem;
+  max-width: 50rem;
   margin: 0 auto;
-  color: var(--tempest-evidence-ink);
-  font-size: 1.04rem;
-  line-height: 1.78;
+  color: var(--bs-body-color);
+  font-size: 1.03rem;
+  line-height: 1.76;
 }
 
 .tempest-report-prose h1 {
   margin-top: 0;
   margin-bottom: 1.25rem;
-  font-size: clamp(1.8rem, 3vw, 2.65rem);
+  font-size: clamp(1.75rem, 3vw, 2.45rem);
   line-height: 1.15;
 }
 
 .tempest-report-prose h2 {
-  margin-top: 2.5rem;
-  padding-top: .5rem;
-  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  margin-top: 2.25rem;
+  padding-top: 0.4rem;
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
 }
 
 .tempest-report-prose h3,
 .tempest-report-prose h4 {
-  margin-top: 2rem;
+  margin-top: 1.75rem;
 }
 
 .tempest-report-prose blockquote {
-  margin: 1.5rem 0;
-  padding: .75rem 1rem;
-  border-left: .25rem solid var(--tempest-evidence-teal);
-  background: var(--tempest-evidence-soft);
-  color: var(--tempest-evidence-muted);
+  margin: 1.4rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 0.25rem solid var(--bs-primary);
+  border-radius: 0 var(--bs-border-radius) var(--bs-border-radius) 0;
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
 }
 
 .tempest-report-prose pre {
   overflow-x: auto;
   padding: 1rem;
-  border: 1px solid var(--tempest-evidence-border);
-  border-radius: var(--bs-border-radius, .5rem);
-  background: var(--tempest-evidence-soft);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
 }
 
 .tempest-report-prose img,
@@ -255,18 +224,11 @@
 .tempest-report-prose table {
   display: block;
   overflow-x: auto;
-  border-color: var(--tempest-evidence-border);
+  border-color: var(--bs-border-color);
 }
 
 .tempest-report-prose th {
-  background: var(--tempest-evidence-soft);
-}
-
-.tempest-evidence-empty:focus-within,
-.tempest-transcript-turn:focus-within,
-.tempest-report-reader:focus-within {
-  outline: 2px solid var(--tempest-evidence-teal);
-  outline-offset: 3px;
+  background: var(--bs-tertiary-bg);
 }
 
 @media (max-width: 767.98px) {

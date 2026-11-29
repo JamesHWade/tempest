@@ -9,8 +9,8 @@ test_that("scripted STORM UI makes startup controls and progress legible", {
   )
 
   expect_match(html, "tempest-scripted-layout", fixed = TRUE)
-  expect_match(html, "tempest-scripted-settings-card", fixed = TRUE)
-  expect_match(html, "Run configuration", fixed = TRUE)
+  expect_match(html, "STORM settings", fixed = TRUE)
+  expect_no_match(html, "tempest-scripted-settings-card", fixed = TRUE)
   expect_match(html, "storm-topic", fixed = TRUE)
   expect_match(html, "storm-n_experts", fixed = TRUE)
   expect_match(html, "storm-strategy", fixed = TRUE)
@@ -111,7 +111,7 @@ test_that("scripted stylesheet uses the app theme and responsive breakpoints", {
   expect_identical(file.exists(css_path), TRUE)
   css <- paste(readLines(css_path, warn = FALSE), collapse = "\n")
 
-  expect_match(css, "--bs-body-bg", fixed = TRUE)
+  expect_match(css, "--bs-body-color", fixed = TRUE)
   expect_match(css, "--bs-border-color", fixed = TRUE)
   expect_match(css, "color-mix", fixed = TRUE)
   expect_match(css, "@media (max-width: 575.98px)", fixed = TRUE)

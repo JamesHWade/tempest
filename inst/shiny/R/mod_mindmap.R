@@ -3,32 +3,38 @@
 mod_mindmap_ui <- function(id) {
   ns <- shiny::NS(id)
 
-  metric <- function(title, output_id) {
-    shiny::div(
-      shiny::tags$dt(title),
-      shiny::tags$dd(shiny::textOutput(ns(output_id), inline = TRUE))
+  metric_box <- function(title, output_id, icon_name) {
+    bslib::value_box(
+      title = title,
+      value = shiny::textOutput(ns(output_id), inline = TRUE),
+      showcase = shiny::icon(icon_name),
+      showcase_layout = "left center",
+      class = "tempest-metric-box"
     )
   }
 
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("sitemap"), "Mind Map"),
     value = "Mind Map",
-    shiny::tags$dl(
-      class = "tempest-map-metrics",
-      metric("Nodes", "n_nodes"),
-      metric("Sources", "n_sources"),
-      metric("Proposed facts", "n_facts"),
-      metric("Discussion turns", "n_turns")
+    class = "bslib-page-dashboard",
+    bslib::layout_column_wrap(
+      width = "200px",
+      fill = FALSE,
+      class = "tempest-map-metrics mb-3",
+      metric_box("Nodes", "n_nodes", "diagram-project"),
+      metric_box("Sources", "n_sources", "link"),
+      metric_box("Proposed facts", "n_facts", "check-circle"),
+      metric_box("Discussion turns", "n_turns", "comments")
     ),
     bslib::card(
       full_screen = TRUE,
       class = "tempest-mindmap-card",
       bslib::card_header(
         class = "tempest-mindmap-heading",
-        shiny::h2(class = "h4 mb-0", "Knowledge map"),
+        shiny::h2(class = "h5 mb-0", "Knowledge map"),
         shiny::p(
           id = ns("graph_description"),
-          class = "mb-0 text-muted small",
+          class = "mb-0 text-body-secondary small",
           "Drag to explore, scroll to zoom, and select a node for its notes and linked sources."
         )
       ),
@@ -37,24 +43,15 @@ mod_mindmap_ui <- function(id) {
         shiny::uiOutput(ns("graph_view"))
       )
     ),
-    shiny::tags$details(
+    bslib::accordion(
+      id = ns("outline_accordion"),
+      open = FALSE,
       class = "mt-3 tempest-mindmap-outline",
-      shiny::tags$summary(
-        id = ns("outline_heading"),
-        shiny::span(
-          class = "tempest-mindmap-outline-title",
-          shiny::icon("list"),
-          "Accessible mind map outline"
-        ),
-        shiny::span(
-          class = "tempest-mindmap-outline-hint",
-          "Show structured view"
-        )
-      ),
-      shiny::div(
-        class = "tempest-mindmap-outline-body",
+      bslib::accordion_panel(
+        title = "Accessible mind map outline",
+        icon = shiny::icon("list"),
         shiny::p(
-          class = "text-muted small",
+          class = "text-body-secondary small",
           "Inspect nodes, relationships, notes, and sources without using the interactive canvas."
         ),
         shiny::uiOutput(ns("graph_status")),
@@ -64,8 +61,16 @@ mod_mindmap_ui <- function(id) {
   )
 }
 
-mod_mindmap_server <- function(id, store) {
+mod_mindmap_server <- function(id, store, dark_mode = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
+    is_dark <- shiny::reactive({
+      if (is.null(dark_mode)) {
+        return(FALSE)
+      }
+      mode <- tryCatch(dark_mode(), error = function(e) "light")
+      identical(mode, "dark")
+    })
+
     mindmap <- shiny::reactive({
       ses <- store$costorm_session()
       if (is.null(ses)) NULL else ses$mindmap
@@ -154,9 +159,10 @@ mod_mindmap_server <- function(id, store) {
       output$graph <- visNetwork::renderVisNetwork({
         mm <- mindmap()
         shiny::req(length(mm$nodes))
-        vn <- mindmap_to_visnetwork(mm)
+        dark <- is_dark()
+        vn <- mindmap_to_visnetwork(mm, dark = dark)
         shiny::req(vn)
-        knowledge_graph(vn, input_id = session$ns("selected_node"))
+        knowledge_graph(vn, input_id = session$ns("selected_node"), dark = dark)
       })
 
       shiny::observeEvent(input$selected_node, {
@@ -179,7 +185,7 @@ mod_mindmap_server <- function(id, store) {
 
 # --- visNetwork helpers ------------------------------------------------------
 
-knowledge_graph <- function(vn, input_id) {
+knowledge_graph <- function(vn, input_id, dark = FALSE) {
   click_js <- sprintf(
     "function(params) {
       if (params.nodes.length > 0) {
@@ -196,6 +202,20 @@ knowledge_graph <- function(vn, input_id) {
     ", animation: {duration: 350, easingFunction: 'easeInOutQuad'}});",
     "}"
   )
+  font_color <- if (isTRUE(dark)) "#EBF3F6" else "#162430"
+  node_border <- if (isTRUE(dark)) "#5EB8D0" else "#2B6476"
+  hover_bg <- if (isTRUE(dark)) "#214357" else "#EBF3F6"
+  hover_border <- if (isTRUE(dark)) "#7CC9DF" else "#3D8094"
+  highlight_bg <- if (isTRUE(dark)) "#D99B26" else "#F4B740"
+  highlight_border <- if (isTRUE(dark)) "#FAD26B" else "#15293A"
+  edge_color <- if (isTRUE(dark)) "#638194" else "#8A9AA4"
+  edge_font <- if (isTRUE(dark)) "#A6BCCB" else "#556674"
+  shadow_color <- if (isTRUE(dark)) {
+    "rgba(0,0,0,0.45)"
+  } else {
+    "rgba(21,41,58,0.16)"
+  }
+
   visNetwork::visNetwork(vn$nodes, vn$edges) |>
     visNetwork::visHierarchicalLayout(
       levelSeparation = 130,
@@ -214,25 +234,25 @@ knowledge_graph <- function(vn, input_id) {
       font = list(
         size = 14,
         face = "system-ui",
-        color = "#15293A"
+        color = font_color
       ),
       margin = list(top = 10, right = 12, bottom = 10, left = 12),
-      shadow = list(enabled = TRUE, color = "rgba(21,41,58,0.18)", size = 6),
+      shadow = list(enabled = TRUE, color = shadow_color, size = 6),
       widthConstraint = list(maximum = 220),
       color = list(
-        border = "#326B7D",
-        highlight = list(background = "#F4B740", border = "#15293A"),
-        hover = list(background = "#EEF3F5", border = "#4A90A4")
+        border = node_border,
+        highlight = list(background = highlight_bg, border = highlight_border),
+        hover = list(background = hover_bg, border = hover_border)
       )
     ) |>
     visNetwork::visEdges(
       arrows = list(to = list(enabled = TRUE, scaleFactor = 0.7)),
       color = list(
-        color = "#8A9AA4",
-        highlight = "#326B7D",
-        hover = "#4A90A4"
+        color = edge_color,
+        highlight = node_border,
+        hover = hover_border
       ),
-      font = list(size = 10, color = "#596771", strokeWidth = 0),
+      font = list(size = 10, color = edge_font, strokeWidth = 0),
       smooth = list(type = "cubicBezier", forceDirection = "vertical")
     ) |>
     visNetwork::visOptions(
@@ -389,7 +409,7 @@ mindmap_accessible_tree <- function(mindmap, workspace = NULL) {
 }
 
 # Convert a mind map (list of nodes/edges) into visNetwork data frames.
-mindmap_to_visnetwork <- function(mindmap) {
+mindmap_to_visnetwork <- function(mindmap, dark = FALSE) {
   nodes <- mindmap$nodes %||% list()
   edges <- mindmap$edges %||% list()
   if (length(nodes) == 0) {
@@ -414,12 +434,19 @@ mindmap_to_visnetwork <- function(mindmap) {
     level
   }
 
-  # Shade nodes from light blue toward the brand primary as evidence grows.
+  # Shade nodes toward the Tempest teal accent as evidence grows, adapting
+  # base luminance for light and dark themes.
   color_for_count <- function(n) {
     frac <- min(n / 5, 1)
-    r <- as.integer(200 - frac * (200 - 74))
-    g <- as.integer(220 - frac * (220 - 144))
-    b <- as.integer(240 - frac * (240 - 164))
+    if (isTRUE(dark)) {
+      r <- as.integer(26 + frac * (43 - 26))
+      g <- as.integer(43 + frac * (100 - 43))
+      b <- as.integer(58 + frac * (118 - 58))
+    } else {
+      r <- as.integer(235 - frac * (235 - 150))
+      g <- as.integer(243 - frac * (243 - 203))
+      b <- as.integer(246 - frac * (246 - 216))
+    }
     sprintf("#%02X%02X%02X", r, g, b)
   }
 

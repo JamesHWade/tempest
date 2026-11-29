@@ -16,10 +16,11 @@ test_that("the discussion landing surface keeps its research-first flow", {
   expect_match(html, "chat-topic", fixed = TRUE)
   expect_match(html, "chat-start", fixed = TRUE)
   expect_match(html, "chat-research_options", fixed = TRUE)
-  expect_match(html, "tempest-chat-details", fixed = TRUE)
+  expect_match(html, "tempest-chat-dropdown", fixed = TRUE)
   expect_match(html, "chat-warmup", fixed = TRUE)
   expect_match(html, "chat-suggest", fixed = TRUE)
-  expect_match(html, "checked=\\&quot;checked\\&quot;", fixed = TRUE)
+  expect_match(html, "role=\\&quot;switch\\&quot;", fixed = TRUE)
+  expect_match(html, "checked", fixed = TRUE)
   expect_match(html, "chat-setup_settings_toggle", fixed = TRUE)
   expect_match(html, "tempest-chat-start-feedback", fixed = TRUE)
   expect_match(html, "Start the Co-STORM discussion", fixed = TRUE)
@@ -89,12 +90,12 @@ test_that("active discussion status is announced without changing controls", {
   expect_match(footer, "chat-generate_report", fixed = TRUE)
   expect_match(footer, "chat-report_options", fixed = TRUE)
   expect_match(footer, "chat-report_style", fixed = TRUE)
-  expect_match(footer, "tempest-chat-report-options-details", fixed = TRUE)
+  expect_match(footer, "tempest-chat-dropdown", fixed = TRUE)
   expect_no_match(footer, "bslib-popover", fixed = TRUE)
   expect_match(footer, "Generate a report from the evidence", fixed = TRUE)
 })
 
-test_that("discussion stylesheet supports editorial contrast and keyboard paths", {
+test_that("discussion stylesheet uses Bootstrap tokens and keyboard paths", {
   css_path <- system.file("shiny", "www", "discussion.css", package = "tempest")
   if (!nzchar(css_path)) {
     css_path <- testthat::test_path(
@@ -104,9 +105,8 @@ test_that("discussion stylesheet supports editorial contrast and keyboard paths"
   skip_if_not(file.exists(css_path), "discussion stylesheet not found")
   css <- paste(readLines(css_path, warn = FALSE), collapse = "\n")
 
-  expect_match(css, "--tempest-ink", fixed = TRUE)
-  expect_match(css, "--tempest-teal", fixed = TRUE)
-  expect_match(css, "prefers-color-scheme: dark", fixed = TRUE)
+  expect_match(css, "--bs-body-bg", fixed = TRUE)
+  expect_match(css, "--bs-primary", fixed = TRUE)
   expect_match(css, "data-bs-theme=\"dark\"", fixed = TRUE)
   expect_match(css, "focus-visible", fixed = TRUE)
   expect_match(css, "prefers-reduced-motion: reduce", fixed = TRUE)

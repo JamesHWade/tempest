@@ -98,14 +98,15 @@ tempest_researcher_memory_sidebar_ui <- function(streams = character()) {
   bslib::accordion_panel(
     "Project memory (Graft)",
     value = "memory",
+    icon = shiny::icon("book-bookmark"),
     shiny::p(
-      class = "researcher-tools-note",
+      class = "researcher-tools-note small text-body-secondary",
       paste(
         "Let research experts consult team-reviewed findings from Graft,",
         "or pin one accepted stream to track what changed."
       )
     ),
-    shiny::checkboxInput(
+    bslib::input_switch(
       "use_memory_tools",
       "Let experts consult reviewed memory",
       value = TRUE

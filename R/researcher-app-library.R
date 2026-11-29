@@ -112,31 +112,51 @@ tempest_researcher_library_catalog <- function(
 
 tempest_researcher_library_ui <- function(id, memory_enabled = FALSE) {
   ns <- shiny::NS(id)
-  shiny::tags$details(
-    class = "tempest-researcher-library",
+  shiny::tags$section(
+    class = "tempest-researcher-library mb-3",
     `aria-labelledby` = ns("title"),
-    shiny::tags$summary(id = ns("title"), "Saved research reports"),
-    shiny::textInput(
-      ns("search"),
-      "Search saved reports",
-      placeholder = "Title, summary, or date"
-    ),
-    if (isTRUE(memory_enabled)) {
-      shiny::selectInput(
-        ns("memory_filter"),
-        "Memory status",
-        choices = c(
-          "All reports" = "all",
-          "Accepted in Graft" = "accepted",
-          "Provisional drafts" = "provisional",
-          "Withdrawn or superseded" = "historical"
-        ),
-        selected = "all"
+    bslib::accordion(
+      id = ns("accordion"),
+      open = FALSE,
+      bslib::accordion_panel(
+        title = shiny::span(id = ns("title"), "Saved research reports"),
+        value = "library",
+        icon = shiny::icon("folder-open"),
+        shiny::div(
+          class = "d-grid gap-2",
+          shiny::textInput(
+            ns("search"),
+            "Search saved reports",
+            placeholder = "Title, summary, or date",
+            width = "100%"
+          ),
+          if (isTRUE(memory_enabled)) {
+            shiny::selectInput(
+              ns("memory_filter"),
+              "Memory status",
+              choices = c(
+                "All reports" = "all",
+                "Accepted in Graft" = "accepted",
+                "Provisional drafts" = "provisional",
+                "Withdrawn or superseded" = "historical"
+              ),
+              selected = "all",
+              width = "100%"
+            )
+          },
+          shiny::div(
+            shiny::actionButton(
+              ns("refresh"),
+              "Refresh saved reports",
+              icon = shiny::icon("arrows-rotate"),
+              class = "btn-outline-secondary btn-sm"
+            )
+          ),
+          shiny::uiOutput(ns("status")),
+          shiny::uiOutput(ns("reports"))
+        )
       )
-    },
-    shiny::actionButton(ns("refresh"), "Refresh saved reports"),
-    shiny::uiOutput(ns("status")),
-    shiny::uiOutput(ns("reports"))
+    )
   )
 }
 

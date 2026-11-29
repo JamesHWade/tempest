@@ -28,6 +28,15 @@ tempest_researcher_worker <- function(
   }
 
   request <- tempest_researcher_app_validate_request(request)
+  progress <- function(event) {
+    tempest_researcher_app_write_progress(progress_path, event)
+  }
+  progress(list(
+    event_type = "stage",
+    stage = "setup",
+    status = "started",
+    message = "Preparing tools and research configuration."
+  ))
   selected <- tempest_researcher_selected_tools(
     tools = tools,
     selected_tools = request$selected_tools,
@@ -77,9 +86,6 @@ tempest_researcher_worker <- function(
   )
   cfg <- tempest_researcher_app_model_config(config, request$model)
   cfg <- tempest_researcher_tools_config(cfg, selected)
-  progress <- function(event) {
-    tempest_researcher_app_write_progress(progress_path, event)
-  }
   enrichment <- list(
     allow_code = request$allow_code,
     executor = if (request$allow_code) tempest_r_executor() else NULL,
@@ -116,6 +122,12 @@ tempest_researcher_worker <- function(
     status = result$report@status
   )
   if (!is.null(memory_store) && !is.null(result$research)) {
+    progress(list(
+      event_type = "stage",
+      stage = "enrich",
+      status = "running",
+      message = "Recording candidate in project memory."
+    ))
     output$graft <- tryCatch(
       {
         bundle <- tempest_promotion_bundle(result$research)

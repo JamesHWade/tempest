@@ -6,6 +6,7 @@ mod_facts_ui <- function(id) {
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("check-circle"), "Facts"),
     value = "Facts",
+    class = "bslib-page-dashboard",
     bslib::card(
       full_screen = TRUE,
       class = "tempest-evidence-card tempest-facts-browser",
