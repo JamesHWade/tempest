@@ -151,7 +151,7 @@ test_that("run task button resets to ready when start validation fails", {
     tempest_researcher_app_controller = function(...) {
       list(
         snapshot = function() events$value,
-        start = function(request) {
+        start = function(request, retriever = NULL) {
           if (!nzchar(trimws(request$topic %||% ""))) {
             tempest_abort("Topic is required.")
           }
