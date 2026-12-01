@@ -9,6 +9,17 @@
   `daily-briefing`, `scientific-review`)
   ([\#199](https://github.com/JamesHWade/tempest/issues/199)).
 
+- Tempest’s Deputy chat adapter now drives `super$stream()` directly
+  inside synchronous `$chat()` calls for compatibility with `deputy`
+  (\>= 0.0.0.9007).
+
+- [`tempest_app()`](https://jameshwade.github.io/tempest/reference/tempest_app.md),
+  [`tempest_researcher_app()`](https://jameshwade.github.io/tempest/reference/tempest_researcher_app.md),
+  and `tempest_app(demo = TRUE)` now share a unified `bslib` theme
+  (`preset = "shiny"` with Tempest’s `_brand.yml` palette and OS-aware
+  light/dark mode), a redesigned `tempest.svg` emblem, native Bootstrap
+  dropdowns, switches, accordions, value boxes, and dashboard layouts.
+
 - [`tempest_app()`](https://jameshwade.github.io/tempest/reference/tempest_app.md)
   now accepts optional `graft_store`, `memory_purpose`, `memory_actor`,
   and `memory_eligible` arguments supporting both local and PostgreSQL
@@ -31,6 +42,13 @@
   now includes read-only Graft input selection provenance
   (`input_selection_id` and `input_purpose`) in its overview summary
   ([\#198](https://github.com/JamesHWade/tempest/issues/198)).
+
+- [`tempest_researcher_app()`](https://jameshwade.github.io/tempest/reference/tempest_researcher_app.md)
+  now displays a live stage-based progress card with a seven-stage
+  stepper, animated progress bar, and live worker status messages during
+  background runs, and uses
+  [`bslib::input_task_button()`](https://rstudio.github.io/bslib/reference/input_task_button.html)
+  for run submission.
 
 - [`tempest_researcher_app()`](https://jameshwade.github.io/tempest/reference/tempest_researcher_app.md)
   now accepts optional `graft_store`, `memory_purpose`, `memory_actor`,
