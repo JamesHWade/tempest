@@ -5,6 +5,7 @@ mod_sources_ui <- function(id) {
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("link"), "Sources"),
     value = "Sources",
+    class = "bslib-page-dashboard",
     bslib::card(
       full_screen = TRUE,
       class = "tempest-evidence-card tempest-source-browser",

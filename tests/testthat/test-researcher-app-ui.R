@@ -133,3 +133,83 @@ test_that("the researcher page includes responsive layout styling without web fo
   expect_no_match(html, "fonts.googleapis.com", fixed = TRUE)
   expect_no_match(html, "use.typekit.net", fixed = TRUE)
 })
+
+test_that("researcher progress renders immediate, stage-based, and terminal states", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+
+  expect_null(tempest:::tempest_researcher_progress_ui(list(
+    status = "idle",
+    kind = NULL,
+    progress = list()
+  )))
+  expect_null(tempest:::tempest_researcher_progress_ui(list(
+    status = "running",
+    kind = "discover",
+    progress = list()
+  )))
+  expect_null(tempest:::tempest_researcher_progress_ui(list(
+    status = "complete",
+    kind = "research",
+    progress = list(list(
+      event_type = "stage",
+      stage = "polish",
+      status = "succeeded"
+    ))
+  )))
+
+  boot_html <- as.character(tempest:::tempest_researcher_progress_ui(list(
+    status = "running",
+    kind = "research",
+    progress = list()
+  )))
+  expect_match(boot_html, "Starting research worker", fixed = TRUE)
+  expect_match(boot_html, 'role="progressbar"', fixed = TRUE)
+  expect_match(boot_html, "Perspectives", fixed = TRUE)
+  expect_match(boot_html, "Package", fixed = TRUE)
+
+  mid_html <- as.character(tempest:::tempest_researcher_progress_ui(list(
+    status = "running",
+    kind = "research",
+    progress = list(
+      list(event_type = "stage", stage = "perspectives", status = "succeeded"),
+      list(
+        event_type = "stage",
+        stage = "research",
+        status = "started",
+        message = "Gathering sources across 3 experts."
+      )
+    )
+  )))
+  expect_match(mid_html, "Research in progress", fixed = TRUE)
+  expect_match(mid_html, "Gathering sources across 3 experts.", fixed = TRUE)
+  expect_match(mid_html, "is-done", fixed = TRUE)
+  expect_match(mid_html, "is-active", fixed = TRUE)
+
+  enrich_html <- as.character(tempest:::tempest_researcher_progress_ui(list(
+    status = "running",
+    kind = "research",
+    progress = list(
+      list(event_type = "stage", stage = "perspectives", status = "succeeded"),
+      list(event_type = "stage", stage = "research", status = "succeeded"),
+      list(event_type = "stage", stage = "verification", status = "succeeded"),
+      list(event_type = "stage", stage = "outline", status = "succeeded"),
+      list(event_type = "stage", stage = "write", status = "succeeded"),
+      list(event_type = "stage", stage = "polish", status = "succeeded"),
+      list(event_type = "workflow", status = "succeeded")
+    )
+  )))
+  expect_match(enrich_html, "Packaging enriched report", fixed = TRUE)
+  expect_match(enrich_html, "6 / 7 stages", fixed = TRUE)
+
+  failed_html <- as.character(tempest:::tempest_researcher_progress_ui(list(
+    status = "error",
+    kind = "research",
+    progress = list(
+      list(event_type = "stage", stage = "perspectives", status = "succeeded"),
+      list(event_type = "stage", stage = "research", status = "started")
+    )
+  )))
+  expect_match(failed_html, "Stopped during research", fixed = TRUE)
+  expect_match(failed_html, "is-failed", fixed = TRUE)
+})

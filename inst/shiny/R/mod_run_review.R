@@ -6,63 +6,51 @@ mod_run_review_ui <- function(id) {
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("route"), "Run review"),
     value = "Run review",
+    class = "bslib-page-dashboard",
     bslib::layout_sidebar(
       class = "tempest-scripted-layout tempest-review-layout",
       sidebar = bslib::sidebar(
         title = "Trajectory review",
         width = 320,
         class = "tempest-scripted-sidebar",
-        bslib::card(
-          class = "tempest-review-filter-card",
-          bslib::card_header(
-            shiny::span(
-              shiny::icon("filter", class = "me-2"),
-              "Source and filters"
-            )
-          ),
-          bslib::card_body(
-            shiny::selectInput(
-              ns("product_source"),
-              "Research product",
-              choices = character()
-            ),
-            shiny::helpText(
-              "Choose a completed STORM run or Co-STORM session."
-            ),
-            shiny::selectInput(
-              ns("stage_filter"),
-              "Stage",
-              choices = c("All stages" = "")
-            ),
-            shiny::selectInput(
-              ns("status_filter"),
-              "Status",
-              choices = c("All statuses" = "")
-            ),
-            shiny::checkboxInput(
-              ns("attention_only"),
-              "Only stages with retained findings",
-              value = FALSE
-            ),
-            shiny::selectInput(
-              ns("stage_detail"),
-              "Stage details",
-              choices = character()
-            ),
-            shiny::helpText(
-              "Select an attempt to inspect its fixed artifact and authority references."
-            )
-          )
+        shiny::selectInput(
+          ns("product_source"),
+          "Research product",
+          choices = character()
         ),
-        bslib::card(
-          class = "tempest-review-boundary-card",
-          bslib::card_header(
-            shiny::span(
-              shiny::icon("shield-halved", class = "me-2"),
-              "Evidence boundary"
-            )
-          ),
-          bslib::card_body(
+        shiny::helpText(
+          "Choose a completed STORM run or Co-STORM session."
+        ),
+        shiny::selectInput(
+          ns("stage_filter"),
+          "Stage",
+          choices = c("All stages" = "")
+        ),
+        shiny::selectInput(
+          ns("status_filter"),
+          "Status",
+          choices = c("All statuses" = "")
+        ),
+        bslib::input_switch(
+          ns("attention_only"),
+          "Only stages with retained findings",
+          value = FALSE
+        ),
+        shiny::selectInput(
+          ns("stage_detail"),
+          "Stage details",
+          choices = character()
+        ),
+        shiny::helpText(
+          "Select an attempt to inspect its fixed artifact and authority references."
+        ),
+        bslib::accordion(
+          id = ns("review_boundary_accordion"),
+          open = FALSE,
+          class = "mt-2",
+          bslib::accordion_panel(
+            title = "Evidence boundary",
+            icon = shiny::icon("shield-halved"),
             shiny::p(
               class = "small mb-2",
               "Recorded StageRecords and their exact joins are authoritative."
@@ -89,6 +77,7 @@ mod_run_review_ui <- function(id) {
           gap = "1rem",
           class = "tempest-review-primary-grid",
           bslib::card(
+            full_screen = TRUE,
             class = "tempest-review-card tempest-review-stage-card",
             bslib::card_header(
               class = "tempest-scripted-card-header",

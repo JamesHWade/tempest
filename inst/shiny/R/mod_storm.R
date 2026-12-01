@@ -7,70 +7,60 @@ mod_storm_ui <- function(id) {
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("bolt"), "STORM"),
     value = "STORM",
+    class = "bslib-page-dashboard",
     bslib::layout_sidebar(
       class = "tempest-scripted-layout tempest-storm-layout",
       sidebar = bslib::sidebar(
         title = "STORM settings",
         width = 320,
         class = "tempest-scripted-sidebar",
-        bslib::card(
-          class = "tempest-scripted-settings-card",
-          bslib::card_header(
-            shiny::span(
-              shiny::icon("sliders", class = "me-2"),
-              "Run configuration"
-            )
+        shiny::textInput(
+          ns("topic"),
+          "Research topic",
+          placeholder = "Enter a research topic..."
+        ),
+        shiny::numericInput(
+          ns("n_experts"),
+          "Expert count",
+          3,
+          min = 1,
+          max = 10
+        ),
+        shiny::selectInput(
+          ns("strategy"),
+          "Research strategy",
+          choices = c(
+            "Key questions" = "key_questions",
+            "Conversation" = "conversation"
           ),
-          bslib::card_body(
-            shiny::textInput(
-              ns("topic"),
-              "Research topic",
-              placeholder = "Enter a research topic..."
-            ),
-            shiny::numericInput(
-              ns("n_experts"),
-              "Expert count",
-              3,
-              min = 1,
-              max = 10
-            ),
-            shiny::selectInput(
-              ns("strategy"),
-              "Research strategy",
-              choices = c(
-                "Key questions" = "key_questions",
-                "Conversation" = "conversation"
-              ),
-              selected = "key_questions"
-            ),
-            shiny::helpText(
-              "Choose individual questions or a conversation between experts."
-            ),
-            shiny::numericInput(
-              ns("max_rounds"),
-              "Maximum rounds",
-              3,
-              min = 1,
-              max = 10
-            ),
-            shiny::helpText(
-              "Limits the number of research rounds."
-            )
-          )
+          selected = "key_questions"
+        ),
+        shiny::helpText(
+          "Choose individual questions or a conversation between experts."
+        ),
+        shiny::numericInput(
+          ns("max_rounds"),
+          "Maximum rounds",
+          3,
+          min = 1,
+          max = 10
+        ),
+        shiny::helpText(
+          "Limits the number of research rounds."
         ),
         shiny::div(
-          class = "tempest-scripted-run-actions",
+          class = "tempest-scripted-run-actions mt-2",
           bslib::input_task_button(
             ns("run"),
             "Run STORM",
             icon = shiny::icon("bolt"),
             label_busy = "Running...",
-            class = "w-100"
+            class = "btn-primary w-100"
           ),
           shiny::uiOutput(ns("cancel_control"))
         ),
         shiny::p(
-          class = "small text-body-secondary mb-0 tempest-scripted-sidebar-note",
+          class = "small text-body-secondary mb-0 mt-2 tempest-scripted-sidebar-note",
           shiny::icon("circle-info", class = "me-1"),
           "You can keep using the workspace while STORM runs."
         )

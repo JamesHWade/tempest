@@ -94,6 +94,7 @@ BugReports: https://github.com/JamesHWade/tempest/issues
 Config/roxygen2/version: 8.1.1
 Collate: 
     'app.R'
+    'shiny-theme.R'
     'graft-memory.R'
     'graft-memory-ui.R'
     'researcher-app-tools.R'

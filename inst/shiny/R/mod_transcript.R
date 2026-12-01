@@ -5,6 +5,7 @@ mod_transcript_ui <- function(id) {
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("clock"), "Transcript"),
     value = "Transcript",
+    class = "bslib-page-dashboard",
     bslib::card(
       full_screen = TRUE,
       class = "tempest-evidence-card tempest-transcript-card",

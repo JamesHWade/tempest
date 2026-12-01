@@ -3,143 +3,230 @@ library(shiny)
 library(bslib)
 
 ui <- page_sidebar(
-  title = "Tempest · Research that remembers",
-  theme = bs_theme(
-    version = 5,
-    bg = "#f6f7f9",
-    fg = "#202c38",
-    primary = "#196c72"
-  ),
+  title = tempest:::tempest_page_sidebar_title("Research that remembers"),
+  window_title = "Tempest · Research that remembers",
+  class = "bslib-page-dashboard",
+  theme = tempest:::tempest_bs_theme(paste(
+    c(
+      ".demo-sidebar-step { padding-top: 0.75rem; border-top: 1px solid var(--bs-border-color-translucent); }",
+      ".demo-sidebar-step h4 { font-size: 0.95rem; font-weight: 650; margin: 0 0 0.45rem; }",
+      ".demo-sidebar .btn { width: 100%; text-align: left; white-space: normal; }",
+      ".demo-status { border-left: 4px solid var(--bs-primary); padding: 0.85rem 1.1rem; background: var(--bs-body-bg); border-top: 1px solid var(--bs-border-color-translucent); border-right: 1px solid var(--bs-border-color-translucent); border-bottom: 1px solid var(--bs-border-color-translucent); border-radius: var(--bs-border-radius); }",
+      ".demo-status pre { white-space: pre-wrap; margin: 0; }",
+      ".demo-code-block pre { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); padding: 0.85rem 1rem; white-space: pre-wrap; margin-bottom: 0; }"
+    ),
+    collapse = "\n"
+  )),
+  fillable = FALSE,
   sidebar = sidebar(
-    width = 330,
-    tags$p(
-      class = "text-muted",
-      "Synthetic evidence · scripted responses · no API keys"
-    ),
-    h4("1. Research"),
-    p(
-      "The first pilot note reports 82% recovery. A corrected note reports 74%."
-    ),
-    actionButton(
-      "correction",
-      "Research the corrected note",
-      class = "btn-outline-primary"
-    ),
-    h4("2. Review and retain"),
-    p("Read the claim and its exact source quote in the research card."),
-    checkboxInput(
-      "reviewed",
-      "I reviewed this candidate and its evidence",
-      FALSE
-    ),
-    textAreaInput(
-      "reason",
-      "Review reason",
-      "Reviewed the synthetic pilot source and its exact evidence quote.",
-      rows = 3
-    ),
-    actionButton("accept", "Accept reviewed research", class = "btn-primary"),
-    h4("3. Reuse"),
-    actionButton(
-      "reopen",
-      "Reopen in a fresh R process",
-      class = "btn-outline-primary"
-    ),
-    actionButton(
-      "withdraw",
-      "Withdraw retained research",
-      class = "btn-outline-secondary"
-    ),
-    actionButton("refresh", "Refresh review basis", class = "btn-link"),
-    tags$small(
-      "Acceptance is a host action. Models can inspect the card; they cannot accept or withdraw research."
+    width = 340,
+    div(
+      class = "demo-sidebar d-grid gap-3",
+      div(
+        span(
+          class = "badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+          icon("flask", class = "me-1"),
+          "Offline demo · no API keys"
+        ),
+        p(
+          class = "small text-body-secondary mt-2 mb-0",
+          "Synthetic evidence and scripted responses exercising real Tempest, Deputy, dsprrr, shinymcp, and Graft execution."
+        )
+      ),
+      div(
+        class = "demo-sidebar-step d-grid gap-2",
+        h4("1. Research"),
+        p(
+          class = "small text-body-secondary mb-1",
+          "The first pilot note reports 82% recovery. A corrected note reports 74%."
+        ),
+        actionButton(
+          "correction",
+          "Research the corrected note",
+          icon = icon("magnifying-glass"),
+          class = "btn-outline-primary btn-sm"
+        )
+      ),
+      div(
+        class = "demo-sidebar-step d-grid gap-2",
+        h4("2. Review and retain"),
+        p(
+          class = "small text-body-secondary mb-1",
+          "Read the claim and its exact source quote in the research card."
+        ),
+        input_switch(
+          "reviewed",
+          "I reviewed this candidate and its evidence",
+          value = FALSE
+        ),
+        textAreaInput(
+          "reason",
+          "Review reason",
+          "Reviewed the synthetic pilot source and its exact evidence quote.",
+          rows = 3,
+          width = "100%"
+        ),
+        actionButton(
+          "accept",
+          "Accept reviewed research",
+          icon = icon("check"),
+          class = "btn-primary btn-sm"
+        )
+      ),
+      div(
+        class = "demo-sidebar-step d-grid gap-2",
+        h4("3. Reuse"),
+        actionButton(
+          "reopen",
+          "Reopen in a fresh R process",
+          icon = icon("rotate"),
+          class = "btn-outline-primary btn-sm"
+        ),
+        actionButton(
+          "withdraw",
+          "Withdraw retained research",
+          icon = icon("ban"),
+          class = "btn-outline-secondary btn-sm"
+        ),
+        actionButton(
+          "refresh",
+          "Refresh review basis",
+          icon = icon("arrows-rotate"),
+          class = "btn-link btn-sm px-0"
+        ),
+        tags$small(
+          class = "text-body-secondary",
+          "Acceptance is a host action. Models can inspect the card; they cannot accept or withdraw research."
+        )
+      )
     )
   ),
-  tags$style(HTML(paste(
-    ".bslib-sidebar-layout h4 {margin-top:1.5rem;font-size:1.05rem;}",
-    ".bslib-sidebar-layout .btn {white-space:normal;margin-bottom:.5rem;}",
-    ".demo-status {border-left:4px solid #196c72;padding:1rem;background:#fff;}",
-    ".demo-status pre {white-space:pre-wrap;}"
-  ))),
-  tags$script(HTML(
-    "$(function() { Shiny.addCustomMessageHandler('tempest-demo-busy', function(busy) {
-      ['correction', 'reviewed', 'accept', 'reopen', 'withdraw', 'refresh'].forEach(function(id) {
-        document.getElementById(id).disabled = busy;
-      });
-    }); });"
-  )),
+  tags$head(
+    tempest:::tempest_favicon_head(),
+    tags$script(HTML(
+      "$(function() { Shiny.addCustomMessageHandler('tempest-demo-busy', function(busy) {
+        ['correction', 'reviewed', 'accept', 'reopen', 'withdraw', 'refresh'].forEach(function(id) {
+          var el = document.getElementById(id);
+          if (el) el.disabled = busy;
+        });
+      }); });"
+    ))
+  ),
   div(
-    class = "demo-status",
+    class = "demo-status mb-3",
     role = "status",
     `aria-live` = "polite",
     textOutput("status")
   ),
-  navset_card_tab(
-    nav_panel("Research card", uiOutput("research_card")),
+  navset_card_underline(
+    full_screen = TRUE,
+    nav_panel(
+      "Research card",
+      icon = icon("file-circle-check"),
+      uiOutput("research_card")
+    ),
     nav_panel(
       "Retained evidence",
-      h4("Current decision"),
-      textOutput("decision"),
-      h4("Latest reviewed report (historical after withdrawal)"),
-      verbatimTextOutput("retained_report"),
-      h4("Decision history"),
-      tableOutput("history"),
-      h4("Fresh-process proof"),
-      verbatimTextOutput("restart")
+      icon = icon("book-bookmark"),
+      div(
+        class = "d-grid gap-3",
+        div(
+          h4(
+            class = "h6 text-body-secondary text-uppercase mb-1",
+            "Current decision"
+          ),
+          p(class = "fw-medium mb-0", textOutput("decision"))
+        ),
+        div(
+          class = "demo-code-block",
+          h4(
+            class = "h6 text-body-secondary text-uppercase mb-2",
+            "Latest reviewed report (historical after withdrawal)"
+          ),
+          verbatimTextOutput("retained_report")
+        ),
+        div(
+          h4(
+            class = "h6 text-body-secondary text-uppercase mb-2",
+            "Decision history"
+          ),
+          div(class = "table-responsive", tableOutput("history"))
+        ),
+        div(
+          class = "demo-code-block",
+          h4(
+            class = "h6 text-body-secondary text-uppercase mb-2",
+            "Fresh-process proof"
+          ),
+          verbatimTextOutput("restart")
+        )
+      )
     ),
     nav_panel(
       "How the packages work together",
-      tags$table(
-        class = "table",
-        tags$thead(tags$tr(
-          tags$th("Package"),
-          tags$th("Role in this demonstration")
-        )),
-        tags$tbody(
-          tags$tr(
-            tags$td("deputy"),
-            tags$td(
-              "Runs the expert with bounded tools and records its execution identity."
-            )
-          ),
-          tags$tr(
-            tags$td("dsprrr"),
-            tags$td(
-              "Executes typed extraction, verification, outline, and writing programs."
-            )
-          ),
-          tags$tr(
-            tags$td("shinymcp"),
-            tags$td(
-              "Shows one exact research result as an interactive card and read-only tools."
-            )
-          ),
-          tags$tr(
-            tags$td("graft"),
-            tags$td(
-              "Retains exact report and evidence bytes, acceptance decisions, withdrawals, and bounded read-only recall tools (graft_tools() with @extra$graft provenance)."
-            )
-          ),
-          tags$tr(
-            tags$td("mcptools & scans"),
-            tags$td(
-              "Serve graft_tools() to external MCP clients (Claude Code, Positron, Posit Assistant) and inspect completed trajectories and memory consultations."
-            )
-          ),
-          tags$tr(
-            tags$td("tempest"),
-            tags$td(
-              "Owns the research workflow and validates evidence before publication and reuse."
+      icon = icon("cubes"),
+      div(
+        class = "d-grid gap-3",
+        div(
+          class = "table-responsive",
+          tags$table(
+            class = "table table-hover align-middle mb-0",
+            tags$thead(tags$tr(
+              tags$th("Package"),
+              tags$th("Role in this demonstration")
+            )),
+            tags$tbody(
+              tags$tr(
+                tags$td(tags$code("deputy")),
+                tags$td(
+                  "Runs the expert with bounded tools and records its execution identity."
+                )
+              ),
+              tags$tr(
+                tags$td(tags$code("dsprrr")),
+                tags$td(
+                  "Executes typed extraction, verification, outline, and writing programs."
+                )
+              ),
+              tags$tr(
+                tags$td(tags$code("shinymcp")),
+                tags$td(
+                  "Shows one exact research result as an interactive card and read-only tools."
+                )
+              ),
+              tags$tr(
+                tags$td(tags$code("graft")),
+                tags$td(
+                  "Retains exact report and evidence bytes, acceptance decisions, withdrawals, and bounded read-only recall tools (graft_tools() with @extra$graft provenance)."
+                )
+              ),
+              tags$tr(
+                tags$td(tags$code("mcptools & scans")),
+                tags$td(
+                  "Serve graft_tools() to external MCP clients (Claude Code, Positron, Posit Assistant) and inspect completed trajectories and memory consultations."
+                )
+              ),
+              tags$tr(
+                tags$td(tags$code("tempest")),
+                tags$td(
+                  "Owns the research workflow and validates evidence before publication and reuse."
+                )
+              )
             )
           )
+        ),
+        p(
+          class = "small text-body-secondary mb-0",
+          "The replay exercises the actual package code. Its scores and responses are scripted, so it demonstrates composition and evidence integrity, not model quality."
+        ),
+        accordion(
+          open = FALSE,
+          accordion_panel(
+            "Demo files and verified package versions",
+            icon = icon("circle-info"),
+            div(class = "demo-code-block", verbatimTextOutput("versions"))
+          )
         )
-      ),
-      p(
-        "The replay exercises the actual package code. Its scores and responses are scripted, so it demonstrates composition and evidence integrity, not model quality."
-      ),
-      tags$details(
-        tags$summary("Demo files and verified package versions"),
-        verbatimTextOutput("versions")
       )
     )
   )
@@ -220,7 +307,7 @@ server <- function(input, output, session) {
   }
   reset_review <- function() {
     reviewed_id(NULL)
-    updateCheckboxInput(session, "reviewed", value = FALSE)
+    update_switch("reviewed", value = FALSE, session = session)
   }
   begin <- function(operation, message, ...) {
     if (identical(task$status(), "running")) {
@@ -266,7 +353,7 @@ server <- function(input, output, session) {
             "Acceptance withdrawn. Historical reports remain readable; fresh reuse is now refused."
           }
         )
-      } else if (identical(result$operation, "refresh")) {
+      } else if (result$operation %in% c("refresh")) {
         basis(result$state$head)
         reset_review()
         status(

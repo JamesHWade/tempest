@@ -1,13 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="tempest">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="tempest">
   <title>tempest</title>
-  <!-- Storm cloud -->
-  <g fill="#4A90A4">
-    <circle cx="22" cy="30" r="12"/>
-    <circle cx="41" cy="25" r="15"/>
-    <circle cx="48" cy="33" r="10"/>
-    <rect x="16" y="30" width="36" height="14" rx="7"/>
-  </g>
-  <!-- Lightning bolt -->
-  <path d="M36 29 L26 45 L33 45 L29 59 L45 39 L37 39 L41 29 Z"
-        fill="#F4B740" stroke="#15293A" stroke-width="1" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="tempest-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A354A"/>
+      <stop offset="100%" stop-color="#0F202E"/>
+    </linearGradient>
+    <linearGradient id="tempest-cloud" x1="16" y1="16" x2="48" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2F8FA"/>
+      <stop offset="100%" stop-color="#B9DCE7"/>
+    </linearGradient>
+    <linearGradient id="tempest-bolt" x1="34" y1="24" x2="29" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAD26B"/>
+      <stop offset="100%" stop-color="#D99B26"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded emblem badge -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tempest-bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#7CC9DF" stroke-opacity="0.22" stroke-width="1.5"/>
+  <!-- Sweeping wind arc behind cloud -->
+  <path
+    d="M13 44.5C18.5 47.5 26 47.5 31 44.5"
+    fill="none"
+    stroke="#5EB8D0"
+    stroke-opacity="0.55"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M39 46.5C43.5 46.5 47.5 45 50.5 42.5"
+    fill="none"
+    stroke="#5EB8D0"
+    stroke-opacity="0.4"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+  <!-- Sculpted storm cloud -->
+  <path
+    d="M21.5 39H44.5C49.2 39 53 35.4 53 30.8C53 26.6 49.8 23.1 45.6 22.7C44.2 17.1 39.1 13 33 13C26.4 13 21 18 20.2 24.4C15.6 24.9 12 28.7 12 33.4C12 36.5 14.5 39 17.6 39H21.5Z"
+    fill="url(#tempest-cloud)"
+  />
+  <!-- Subtle storm-teal shadow ridge on cloud base -->
+  <path
+    d="M17.5 39H44.5C48.3 39 51.5 36.6 52.6 33.2C50.4 35.1 47.5 36 44.3 36H19.5C16.5 36 14 34.8 12.3 32.8C12.1 33 12 33.2 12 33.4C12 36.5 14.5 39 17.5 39Z"
+    fill="#5EB8D0"
+    fill-opacity="0.35"
+  />
+  <!-- Knockout halo so the lightning bolt cuts cleanly across the cloud -->
+  <path
+    d="M36.4 24.5L26.2 39.2H33.1L28.8 53.5L42.8 36.2H35.6L39.6 24.5H36.4Z"
+    fill="#15293A"
+    stroke="#15293A"
+    stroke-width="3.6"
+    stroke-linejoin="round"
+  />
+  <!-- Crisp golden lightning bolt -->
+  <path
+    d="M36.4 24.5L26.2 39.2H33.1L28.8 53.5L42.8 36.2H35.6L39.6 24.5H36.4Z"
+    fill="url(#tempest-bolt)"
+    stroke="#FAD26B"
+    stroke-width="0.4"
+    stroke-linejoin="round"
+  />
 </svg>

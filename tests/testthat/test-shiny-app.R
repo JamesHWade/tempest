@@ -48,7 +48,8 @@ test_that("evidence tabs prioritize the graph and curated table shells", {
 
   expect_match(mindmap_html, "tempest-mindmap-card", fixed = TRUE)
   expect_match(mindmap_html, "mindmap-graph_view", fixed = TRUE)
-  expect_match(mindmap_html, "<details", fixed = TRUE)
+  expect_match(mindmap_html, "bslib-value-box", fixed = TRUE)
+  expect_match(mindmap_html, "accordion", fixed = TRUE)
   expect_match(mindmap_html, "Accessible mind map outline", fixed = TRUE)
   expect_match(sources_html, "tempest-evidence-card", fixed = TRUE)
   expect_match(sources_html, "sources-source_count", fixed = TRUE)
@@ -453,12 +454,8 @@ test_that("chat footer reserves controls for active sessions", {
   expect_match(html, "chat-report_style")
   expect_match(html, ">New session</span>", fixed = TRUE)
   expect_match(html, "bslib-toolbar-label", fixed = TRUE)
-  expect_match(html, ">Report options</span>", fixed = TRUE)
-  expect_match(
-    html,
-    '<div style="display:contents;">Report options</div>',
-    fixed = TRUE
-  )
+  expect_match(html, "tempest-chat-dropdown", fixed = TRUE)
+  expect_match(html, "Report options", fixed = TRUE)
   expect_match(html, "Generate report", fixed = TRUE)
   expect_no_match(html, "No report", fixed = TRUE)
   expect_no_match(html, "footer_sources", fixed = TRUE)
@@ -475,7 +472,12 @@ test_that("chat UI delegates presentation features to shinychat", {
     collapse = ""
   )
   css <- paste(
-    readLines(system.file("shiny", "www", "app.css", package = "tempest")),
+    c(
+      readLines(system.file("shiny", "www", "app.css", package = "tempest")),
+      readLines(
+        system.file("shiny", "www", "discussion.css", package = "tempest")
+      )
+    ),
     collapse = "\n"
   )
 
@@ -492,12 +494,11 @@ test_that("chat UI delegates presentation features to shinychat", {
   expect_match(css, "@media (max-width: 575.98px)", fixed = TRUE)
   expect_match(css, "--shiny-chat-greeting-max-width:", fixed = TRUE)
   expect_match(css, "tempest-chat-welcome-actions", fixed = TRUE)
-  expect_match(css, "--tempest-chat-welcome-control-height", fixed = TRUE)
+  expect_match(css, "--tempest-control-h", fixed = TRUE)
   expect_match(css, "bslib-toolbar-input-button[data-type=", fixed = TRUE)
-  expect_match(css, "'experts'", fixed = TRUE)
-  expect_match(css, "'tools'", fixed = TRUE)
-  expect_match(css, "'start'", fixed = TRUE)
-  expect_match(css, "padding-right: 2.25rem", fixed = TRUE)
+  expect_match(css, '"experts"', fixed = TRUE)
+  expect_match(css, '"tools"', fixed = TRUE)
+  expect_match(css, '"start"', fixed = TRUE)
 })
 
 test_that("chat module delegates native chat and session lifecycle work", {
@@ -1200,7 +1201,7 @@ test_that("the chat greeting prioritizes one-time session controls", {
   expect_no_match(html, "tempest-chat-card-header", fixed = TRUE)
   expect_no_match(html, "chat-progress", fixed = TRUE)
   expect_no_match(html, "detailed workspace settings", fixed = TRUE)
-  expect_match(html, "tempest-chat-details", fixed = TRUE)
+  expect_match(html, "tempest-chat-dropdown", fixed = TRUE)
   expect_match(html, "chat-warmup", fixed = TRUE)
   expect_match(html, "chat-suggest")
   expect_match(html, "Suggest follow-up questions")

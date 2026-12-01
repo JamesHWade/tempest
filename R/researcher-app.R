@@ -186,6 +186,10 @@ tempest_researcher_app_controller <- function(...) {
   TempestResearcherAppSession$new(...)
 }
 
+tempest_researcher_update_task_button <- function(id, state, session) {
+  bslib::update_task_button(id, state = state, session = session)
+}
+
 tempest_researcher_app_server <- function(
   config,
   tools,
@@ -328,6 +332,19 @@ tempest_researcher_app_server <- function(
       state(value)
       invisible(value)
     }
+    sync_run_button <- function(current) {
+      running_research <- identical(current$status, "running") &&
+        identical(current$kind, "research")
+      tempest_researcher_update_task_button(
+        "run",
+        state = if (running_research) "busy" else "ready",
+        session = session
+      )
+      invisible(running_research)
+    }
+    shiny::observe({
+      sync_run_button(state())
+    })
     attempt <- function(action, message) {
       notice(NULL)
       tryCatch(action(), error = function(error) notice(message))
@@ -375,7 +392,7 @@ tempest_researcher_app_server <- function(
     })
 
     shiny::observeEvent(input$run, {
-      attempt(
+      current <- attempt(
         function() {
           available <- catalog()
           selected_mcp <- input$selected_mcp %||% character()
@@ -420,6 +437,11 @@ tempest_researcher_app_server <- function(
         },
         "Research could not start. Check the topic, model, and run limits; rediscover changed MCP tools, and wait for any active job to finish."
       )
+      running_research <- identical(current$status, "running") &&
+        identical(current$kind, "research")
+      if (!running_research) {
+        sync_run_button(current)
+      }
     })
 
     shiny::observeEvent(input$cancel, {
@@ -487,7 +509,11 @@ tempest_researcher_app_server <- function(
     output$status <- shiny::renderUI({
       current <- state()
       if (!is.null(notice())) {
-        return(shiny::div(role = "alert", notice()))
+        return(shiny::div(
+          class = "alert alert-danger py-2 px-3 mb-0",
+          role = "alert",
+          notice()
+        ))
       }
       label <- switch(
         current$status,
@@ -510,24 +536,40 @@ tempest_researcher_app_server <- function(
         error = current$error %||% "The job did not complete.",
         "Ready."
       )
+      if (
+        identical(current$status, "running") &&
+          identical(current$kind, "research")
+      ) {
+        return(shiny::div(
+          class = "visually-hidden",
+          role = "status",
+          label
+        ))
+      }
+      alert_class <- switch(
+        current$status,
+        running = "alert alert-info py-2 px-3 mb-0 d-flex align-items-center gap-2",
+        complete = "alert alert-success py-2 px-3 mb-0",
+        cancelled = "alert alert-warning py-2 px-3 mb-0",
+        error = "alert alert-danger py-2 px-3 mb-0",
+        "researcher-status-idle"
+      )
       shiny::div(
+        class = alert_class,
         role = if (identical(current$status, "error")) "alert" else "status",
-        label
+        if (identical(current$status, "running")) {
+          shiny::span(
+            class = "spinner-border spinner-border-sm flex-shrink-0",
+            role = "presentation",
+            `aria-hidden` = "true"
+          )
+        },
+        shiny::span(label)
       )
     })
 
     output$progress <- shiny::renderUI({
-      events <- utils::tail(state()$progress, 8L)
-      if (!length(events)) {
-        return(NULL)
-      }
-      shiny::tags$ol(lapply(events, function(event) {
-        shiny::tags$li(paste(
-          event$stage %||% "Research",
-          event$status %||% event$event_type %||% "working",
-          sep = " \u00b7 "
-        ))
-      }))
+      tempest_researcher_progress_ui(state())
     })
 
     output$tools_status <- shiny::renderUI({

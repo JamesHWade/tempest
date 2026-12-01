@@ -83,7 +83,7 @@ mod_config_ui <- function(id, memory_ui = NULL) {
     bslib::accordion_panel(
       title = "Scientific review",
       icon = shiny::icon("microscope"),
-      shiny::checkboxInput(
+      bslib::input_switch(
         ns("research_review"),
         "Enable scientific review",
         value = default_config@research_review
@@ -98,7 +98,7 @@ mod_config_ui <- function(id, memory_ui = NULL) {
         condition = sprintf("input['%s']", ns("research_review")),
         shiny::div(
           class = "tempest-config-review-options",
-          shiny::checkboxInput(
+          bslib::input_switch(
             ns("repair_evidence"),
             "Search for missing evidence",
             value = default_config@repair_evidence

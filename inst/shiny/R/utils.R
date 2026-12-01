@@ -169,41 +169,11 @@ tempest_inline_icon <- function(class = NULL) {
 }
 
 tempest_logo_src <- function() {
-  paste0(tempest_logo_resource_path(), "/tempest.svg")
+  tempest:::tempest_logo_src()
 }
 
 tempest_logo_resource_path <- function(prefix = "tempest-logos") {
-  logo_dir <- system.file("shiny", "logos", package = "tempest")
-  if (!nzchar(logo_dir) || !dir.exists(logo_dir)) {
-    return("logos")
-  }
-
-  target <- normalizePath(logo_dir, winslash = "/", mustWork = TRUE)
-  paths <- shiny::resourcePaths()
-  current <- if (prefix %in% names(paths)) {
-    unname(paths[[prefix]])
-  } else {
-    NULL
-  }
-  if (!is.null(current)) {
-    current <- normalizePath(current, winslash = "/", mustWork = FALSE)
-  }
-  if (!is.null(current) && !identical(current, target)) {
-    suffix <- sum(utf8ToInt(target)) %% 100000L
-    prefix <- paste0(prefix, "-", suffix)
-    current <- if (prefix %in% names(paths)) {
-      unname(paths[[prefix]])
-    } else {
-      NULL
-    }
-    if (!is.null(current)) {
-      current <- normalizePath(current, winslash = "/", mustWork = FALSE)
-    }
-  }
-  if (is.null(current)) {
-    shiny::addResourcePath(prefix, target)
-  }
-  prefix
+  tempest:::tempest_logo_resource_path(prefix = prefix)
 }
 
 persona_icon <- function(name = NULL, id = NULL, size = c("md", "sm")) {

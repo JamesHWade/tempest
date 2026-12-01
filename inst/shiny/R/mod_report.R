@@ -5,6 +5,7 @@ mod_report_ui <- function(id, memory_ui = NULL) {
   bslib::nav_panel(
     title = shiny::tagList(shiny::icon("file-lines"), "Report"),
     value = "Report",
+    class = "bslib-page-dashboard",
     bslib::card(
       full_screen = TRUE,
       class = "tempest-evidence-card tempest-report-card",

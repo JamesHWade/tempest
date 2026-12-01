@@ -7,9 +7,7 @@ panels <- tempest:::tempest_shiny_panel_choices()
 tempest:::tempest_shiny_require_ui(panels)
 tempest:::tempest_shiny_require_server(panels)
 
-# Colors, typography, and logo are defined in _brand.yml (auto-discovered by
-# bslib from the app directory).
-theme <- bs_theme(version = 5, preset = "shiny", brand = TRUE)
+theme <- tempest:::tempest_bs_theme()
 memory_ctx <- modules$shiny_memory_context()
 memory_streams <- if (is.null(memory_ctx)) {
   character()
@@ -35,29 +33,15 @@ memory_report_ui <- if (is.null(memory_ctx)) {
 }
 
 ui <- page_navbar(
-  title = span(
-    class = "tempest-wordmark",
-    tags$img(
-      src = modules$tempest_logo_src(),
-      alt = "",
-      width = 36,
-      height = 36
-    ),
-    "tempest"
-  ),
+  title = tempest:::tempest_brand_title(),
   window_title = "Tempest research workspace",
   selected = "Chat",
   lang = "en",
-  navbar_options = navbar_options(theme = "dark"),
   id = "nav",
   theme = theme,
-  fillable = TRUE,
+  fillable = c("Chat", "STORM", "Sources", "Facts", "Transcript", "Report"),
   header = tags$head(
-    tags$link(
-      rel = "icon",
-      type = "image/svg+xml",
-      href = modules$tempest_logo_src()
-    ),
+    tempest:::tempest_favicon_head(),
     tags$link(rel = "stylesheet", href = "app.css"),
     tags$link(rel = "stylesheet", href = "discussion.css"),
     tags$link(rel = "stylesheet", href = "evidence.css"),
@@ -83,7 +67,7 @@ ui <- page_navbar(
   modules$mod_report_ui("report", memory_ui = memory_report_ui),
   nav_spacer(),
   modules$about_nav_item(),
-  nav_item(input_dark_mode(id = "dark_mode", mode = "light"))
+  nav_item(input_dark_mode(id = "dark_mode"))
 )
 
 server <- function(input, output, session) {
@@ -150,7 +134,11 @@ server <- function(input, output, session) {
     costorm_events = costorm_events,
     storm_events = storm_handle$storm_events
   )
-  modules$mod_mindmap_server("mindmap", store = store)
+  modules$mod_mindmap_server(
+    "mindmap",
+    store = store,
+    dark_mode = reactive(input$dark_mode)
+  )
   modules$mod_sources_server("sources", store = store)
   modules$mod_facts_server("facts", store = store)
   modules$mod_transcript_server("transcript", store = store)

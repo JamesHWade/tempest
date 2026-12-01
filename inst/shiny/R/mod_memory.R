@@ -37,7 +37,7 @@ mod_memory_config_ui <- function(id, streams = character()) {
         "Graft, or pin an accepted stream for new sessions."
       )
     ),
-    shiny::checkboxInput(
+    bslib::input_switch(
       ns("use_memory_tools"),
       "Consult reviewed memory in chat",
       value = TRUE

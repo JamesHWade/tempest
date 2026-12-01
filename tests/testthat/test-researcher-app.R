@@ -131,6 +131,63 @@ test_that("server errors do not expose provider or configuration secrets", {
   )
 })
 
+test_that("run task button resets to ready when start validation fails", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  events <- new.env(parent = emptyenv())
+  events$value <- list(
+    status = "idle",
+    kind = NULL,
+    result = NULL,
+    error = NULL,
+    progress = list()
+  )
+  updates <- character()
+  local_mocked_bindings(
+    tempest_researcher_app_controller = function(...) {
+      list(
+        snapshot = function() events$value,
+        start = function(request) {
+          if (!nzchar(trimws(request$topic %||% ""))) {
+            tempest_abort("Topic is required.")
+          }
+          events$value$status <- "running"
+          events$value$kind <- "research"
+        },
+        poll = function() events$value,
+        cancel = function() events$value$status <- "cancelled",
+        close = function() invisible(NULL)
+      )
+    },
+    tempest_researcher_update_task_button = function(id, state, session) {
+      if (identical(id, "run")) {
+        updates <<- c(updates, state)
+      }
+      invisible(NULL)
+    }
+  )
+  shiny::testServer(
+    tempest_researcher_app_server(tempest_config(), list(), NULL, tempdir()),
+    {
+      session$flushReact()
+      expect_identical(updates, "ready")
+
+      session$setInputs(topic = "", run = 1)
+      expect_match(output$status$html, "Research could not start", fixed = TRUE)
+      expect_identical(updates, c("ready", "ready"))
+
+      session$setInputs(topic = "Valid research topic", run = 2)
+      expect_identical(updates, c("ready", "ready", "busy"))
+
+      session$setInputs(cancel = 1)
+      expect_identical(updates, c("ready", "ready", "busy", "ready"))
+
+      session$setInputs(topic = "", run = 3)
+      expect_identical(updates, c("ready", "ready", "busy", "ready", "ready"))
+    }
+  )
+})
+
 test_that("an invalid completed report cannot be announced as ready", {
   skip_if_not_installed("shiny")
   events <- new.env(parent = emptyenv())

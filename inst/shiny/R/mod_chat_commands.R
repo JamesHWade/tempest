@@ -34,23 +34,24 @@ chat_footer_ui <- function(ns) {
 }
 
 chat_report_options_ui <- function(ns) {
-  shiny::tags$details(
+  shiny::div(
     id = ns("report_options_popover"),
-    class = "tempest-chat-details tempest-chat-report-options-details",
-    shiny::tags$summary(
+    class = "dropup tempest-chat-dropdown",
+    shiny::tags$button(
       id = ns("report_options"),
-      class = "bslib-toolbar-input-button tempest-chat-details-summary",
+      type = "button",
+      class = "btn btn-outline-secondary btn-sm dropdown-toggle tempest-chat-options-btn",
+      `data-bs-toggle` = "dropdown",
+      `data-bs-auto-close` = "outside",
+      `aria-expanded` = "false",
       `aria-controls` = ns("report_options_panel"),
-      shiny::icon("sliders"),
-      shiny::span(
-        class = "bslib-toolbar-label visually-hidden",
-        "Report options"
-      ),
-      shiny::div(style = "display:contents;", "Report options")
+      shiny::icon("sliders", class = "me-1"),
+      "Report options"
     ),
     shiny::div(
       id = ns("report_options_panel"),
-      class = "tempest-chat-details-panel tempest-chat-report-options",
+      class = "dropdown-menu dropdown-menu-end p-3 shadow-sm tempest-chat-report-options",
+      shiny::h6(class = "dropdown-header px-0 pt-0", "Report options"),
       shiny::selectInput(
         ns("report_style"),
         "Report style",
@@ -135,7 +136,7 @@ chat_runtime_footer_ui <- function(
   report_status <- if (isTRUE(counts$report)) {
     chat_footer_tooltip(
       shiny::span(
-        class = "badge rounded-pill text-bg-light border text-body",
+        class = "badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle",
         title = "Report status: Report ready",
         `aria-label` = "Report status: Report ready",
         "Report ready"
@@ -152,14 +153,14 @@ chat_runtime_footer_ui <- function(
     shiny::div(
       class = paste(
         "tempest-chat-footer-status",
-        "d-flex flex-wrap align-items-center gap-1 text-body-secondary"
+        "d-flex flex-wrap align-items-center gap-2 text-body-secondary"
       ),
       role = "status",
       `aria-live` = "polite",
       `aria-atomic` = "true",
       chat_footer_tooltip(
         shiny::span(
-          class = "badge rounded-pill text-bg-light border text-body",
+          class = "badge rounded-pill bg-body-secondary text-body border",
           title = paste("Session status:", session_label),
           `aria-label` = paste("Session status:", session_label),
           session_label
