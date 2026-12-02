@@ -10,7 +10,7 @@ bundle.
 
 **Inspect a published live report:** see the [hosted CO2 grass
 experiment
-report](https://jameshwade.github.io/tempest/live-research/index.md)
+report](https://jameshwade.github.io/tempest/live-research/index.html)
 with executed charts, downloadable CSVs, source notes, and provenance
 records.
 
@@ -204,7 +204,7 @@ rather than evidence, and validates the output bundle with
 ### About the hosted live qualification report
 
 The [hosted reader
-edition](https://jameshwade.github.io/tempest/live-research/index.md)
+edition](https://jameshwade.github.io/tempest/live-research/index.html)
 was produced from a supervised live run (`gpt-6.1-sol` +
 `gpt-image-2.6-flare`) with human review of the OCR’d 1990 source,
 analysis plan, and synthesis rounding. Its descriptive unpaired group

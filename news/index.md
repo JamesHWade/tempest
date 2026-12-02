@@ -262,16 +262,19 @@
   accepts real R6 ellmer clients, including shinychat attachment content
   (pjsd).
 
-- The public namespace now has 23 exports and one S3 method,
-  [`print.tempest_knowledge()`](https://jameshwade.github.io/tempest/reference/print.tempest_knowledge.md).
-  Product entry points remain compact, while workspace, resource, and
-  source-ID constructors provide a narrow supported host-retriever seam.
-  Generic workflow, compiler, evaluation, progress, async execution, and
-  Shiny implementation surfaces remain internal; the bundled application
-  is reachable through
+- The public namespace now exposes 31 exports and one S3 method,
+  [`print.tempest_knowledge()`](https://jameshwade.github.io/tempest/reference/print.tempest_knowledge.md),
+  following the 0.3 product-surface reset and subsequent
+  artifact-selection, host-retriever, MCP card, scientific-review, and
+  enriched-researcher additions. Generic workflow, compiler, evaluation,
+  progress, async execution, and Shiny implementation surfaces remain
+  internal; the bundled applications are reachable through
   [`tempest_app()`](https://jameshwade.github.io/tempest/reference/tempest_app.md)
+  and
+  [`tempest_researcher_app()`](https://jameshwade.github.io/tempest/reference/tempest_researcher_app.md)
   (pjsd; [\#70](https://github.com/JamesHWade/tempest/issues/70);
-  [\#83](https://github.com/JamesHWade/tempest/issues/83)).
+  [\#83](https://github.com/JamesHWade/tempest/issues/83);
+  [\#214](https://github.com/JamesHWade/tempest/issues/214)).
 
 - User-facing failures now inherit `tempest_error` and exactly one
   public category: `tempest_input_error`, `tempest_execution_error`,
