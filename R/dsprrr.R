@@ -350,7 +350,8 @@ tempest_make_dsprrr_modules <- function(config) {
         ),
         output_type = facts_type,
         instructions = paste(
-          "Extract up to 8 key atomic factual claims from the answer, focusing on the highest-signal findings.",
+          "Extract atomic factual claims from the answer.",
+          "Focus on up to 8 highest-signal verifiable findings.",
           "Only extract claims explicitly supported by sources that have a captured source excerpt in source_context.",
           "When source_context is empty, only use explicit citations like [Sxxxxxxxxxxxx].",
           "When source_context is present, return only source_id values listed there that have a captured source excerpt.",
