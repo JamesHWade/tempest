@@ -10,6 +10,16 @@ tempest_has <- function(pkg) {
   rlang::is_installed(pkg)
 }
 
+tempest_is_exact_s7_class <- function(x, cls) {
+  if (!S7::S7_inherits(x, cls)) {
+    return(FALSE)
+  }
+  x_class <- S7::S7_class(x)
+  !is.null(x_class) &&
+    identical(S7::prop(x_class, "name"), S7::prop(cls, "name")) &&
+    identical(S7::prop(x_class, "package"), S7::prop(cls, "package"))
+}
+
 tempest_abort <- function(
   message,
   ...,

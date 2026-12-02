@@ -52,6 +52,18 @@ tempest_completed_product_assert_sealed_workspace <- function(
   invisible(workspace)
 }
 
+tempest_completed_product_storm_perspectives <- function(perspectives, abort) {
+  tryCatch(
+    tempest_storm_state_structured(perspectives, "perspectives"),
+    error = function(error) {
+      abort(
+        "The STORM result does not retain its exact public perspectives projection.",
+        parent = error
+      )
+    }
+  )
+}
+
 tempest_completed_product_storm_outline <- function(outline, abort) {
   tryCatch(
     tempest_storm_state_structured(outline, "outline"),
@@ -124,7 +136,10 @@ tempest_completed_product_storm_context <- function(
   )
   public_projection <- list(
     title = research@title,
-    perspectives = research@perspectives,
+    perspectives = tempest_completed_product_storm_perspectives(
+      research@perspectives,
+      abort
+    ),
     experts = research@experts,
     outline = tempest_completed_product_storm_outline(research@outline, abort),
     draft_md = research@draft_md,

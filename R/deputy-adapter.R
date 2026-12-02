@@ -919,7 +919,7 @@ TempestDeputyChatAdapter <- R6::R6Class(
 
     chat = function(..., echo = "none", run_context = list()) {
       state <- private$tempest_state
-      messages <- list(...)
+      messages <- rlang::list2(...)
       record <- tempest_deputy_adapter_begin(state, messages, run_context)
       # deputy::Agent$chat() delegates to self$chat_async() since deputy
       # 0.0.0.9007, which would re-enter this subclass's chat_async() override
@@ -965,7 +965,7 @@ TempestDeputyChatAdapter <- R6::R6Class(
       run_context = list()
     ) {
       tool_mode <- match.arg(tool_mode)
-      messages <- list(...)
+      messages <- rlang::list2(...)
       stream <- do.call(
         self$stream_async,
         c(
@@ -1004,7 +1004,7 @@ TempestDeputyChatAdapter <- R6::R6Class(
     ) {
       stream <- match.arg(stream)
       state <- private$tempest_state
-      messages <- list(...)
+      messages <- rlang::list2(...)
       record <- tempest_deputy_adapter_begin(state, messages, run_context)
       source <- tryCatch(
         tempest_deputy_adapter_activate(
@@ -1030,7 +1030,7 @@ TempestDeputyChatAdapter <- R6::R6Class(
       tool_mode <- match.arg(tool_mode)
       stream <- match.arg(stream)
       state <- private$tempest_state
-      messages <- list(...)
+      messages <- rlang::list2(...)
       record <- tempest_deputy_adapter_begin(state, messages, run_context)
       source <- tryCatch(
         tempest_deputy_adapter_activate(

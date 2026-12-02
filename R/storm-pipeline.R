@@ -575,20 +575,45 @@ tempest_storm_process_expert_answer <- function(
     harvest$source_ids
   )
   tempest_storm_capture_sources(ctx$retriever, ctx$store, harvest$source_ids)
-  tempest_extract_facts_from_answer(
-    extractor,
-    harvest$answer_text,
-    ctx$store,
-    module = ctx$programs$extract_claims,
-    source_ids = harvest$source_ids,
-    session_id = ctx$progress_run_id,
-    expert_id = expert_id,
-    retrieval_step_id = trace$correlation_id,
-    perspective_id = perspective_id,
-    deputy_run_id = trace$deputy_run_id,
-    deputy_session_id = trace$deputy_session_id,
-    record_stage = tempest_storm_stage_recorder(ctx)
-  )
+  extract_source_ids <- harvest$source_ids
+  if (length(extract_source_ids) > 0L) {
+    extract_source_ids <- Filter(
+      function(source_id) {
+        src <- ctx$store$get_retrieved_source(source_id)
+        if (is.null(src)) {
+          return(FALSE)
+        }
+        any(vapply(
+          list(src$content_text, src$snippet, src$context_text),
+          function(val) {
+            is.character(val) &&
+              length(val) == 1L &&
+              !is.na(val) &&
+              nzchar(trimws(val))
+          },
+          logical(1)
+        ))
+      },
+      extract_source_ids
+    )
+  }
+  if (length(harvest$source_ids) == 0L || length(extract_source_ids) > 0L) {
+    tempest_extract_facts_from_answer(
+      extractor,
+      harvest$answer_text,
+      ctx$store,
+      module = ctx$programs$extract_claims,
+      source_ids = extract_source_ids,
+      session_id = ctx$progress_run_id,
+      expert_id = expert_id,
+      retrieval_step_id = trace$correlation_id,
+      perspective_id = perspective_id,
+      deputy_run_id = trace$deputy_run_id,
+      deputy_session_id = trace$deputy_session_id,
+      require_evidence_spans = TRUE,
+      record_stage = tempest_storm_stage_recorder(ctx)
+    )
+  }
   tempest_agent_completion_consume(
     ctx$completion_registry,
     completion,

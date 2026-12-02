@@ -654,3 +654,189 @@ test_that("terminal-record failure rolls back quote spans and claims", {
   expect_length(store$list_proposed_claims(), 0L)
   expect_length(store$list_evidence_spans(), 0L)
 })
+
+test_that("extraction maps whitespace-variant quotes back to verbatim source spans", {
+  store <- tempest_research_workspace()
+  source <- tempest_resource(
+    resource_kind = "web",
+    locator = "https://example.org/pdf-whitespace",
+    title = "PDF source",
+    media_type = "text/html",
+    content = "Calcification declined by 16%\n  at pH 7.81 compared to control."
+  )
+  store$upsert_retrieved_resource(source)
+  module <- tempest:::tempest_program_set_execution(
+    tempest_program_set(),
+    "extract_claims",
+    trace_context = list(stage = "extract_claims")
+  )
+  local_mocked_bindings(
+    tempest_run_dsprrr_module_structured = function(...) {
+      structure(
+        list(
+          output = list(
+            facts = list(list(
+              claim = "Calcification declined by 16% at pH 7.81.",
+              sources = list(list(
+                source_id = source@resource_id,
+                quote = "Calcification declined by 16% at pH 7.81"
+              )),
+              confidence = "high"
+            ))
+          )
+        ),
+        class = "dsprrr_result"
+      )
+    }
+  )
+
+  tempest:::tempest_extract_facts_from_answer(
+    chat = NULL,
+    answer_text = "Calcification declined by 16% at pH 7.81.",
+    store = store,
+    module = module,
+    source_ids = source@resource_id
+  )
+
+  spans <- store$list_evidence_spans()
+  expect_length(spans, 1L)
+  expect_identical(
+    spans[[1]]@quote,
+    "Calcification declined by 16%\n  at pH 7.81"
+  )
+})
+
+test_that("extraction retries once with quote feedback when a quote fails validation", {
+  store <- fake_store_with_sources(1)
+  source <- store$list_retrieved_sources()[[1]]
+  module <- tempest:::tempest_program_set_execution(
+    tempest_program_set(),
+    "extract_claims",
+    trace_context = list(stage = "extract_claims")
+  )
+  attempts <- 0L
+  seen_retry_note <- FALSE
+  local_mocked_bindings(
+    tempest_run_dsprrr_module_structured = function(module, chat, inputs, ...) {
+      attempts <<- attempts + 1L
+      if (attempts == 1L) {
+        return(structure(
+          list(
+            output = list(
+              facts = list(list(
+                claim = "Claim from source 1.",
+                sources = list(list(
+                  source_id = source$id,
+                  quote = "Paraphrased quote not in source"
+                )),
+                confidence = "high"
+              ))
+            )
+          ),
+          class = "dsprrr_result"
+        ))
+      }
+      seen_retry_note <<- grepl(
+        "Retry instruction:",
+        inputs$source_context,
+        fixed = TRUE
+      )
+      structure(
+        list(
+          output = list(
+            facts = list(list(
+              claim = "Claim from source 1.",
+              sources = list(list(
+                source_id = source$id,
+                quote = "Body text for source 1"
+              )),
+              confidence = "high"
+            ))
+          )
+        ),
+        class = "dsprrr_result"
+      )
+    }
+  )
+
+  tempest:::tempest_extract_facts_from_answer(
+    chat = NULL,
+    answer_text = "Claim from source 1.",
+    store = store,
+    module = module,
+    source_ids = source$id
+  )
+
+  expect_identical(attempts, 2L)
+  expect_identical(seen_retry_note, TRUE)
+  expect_length(store$list_proposed_claims(), 1L)
+  expect_identical(
+    store$list_evidence_spans()[[1]]@quote,
+    "Body text for source 1"
+  )
+})
+
+test_that("require_evidence_spans rejects quoteless claims and retries once", {
+  store <- fake_store_with_sources(1)
+  source <- store$list_retrieved_sources()[[1]]
+  module <- tempest:::tempest_program_set_execution(
+    tempest_program_set(),
+    "extract_claims",
+    trace_context = list(stage = "extract_claims")
+  )
+  attempts <- 0L
+  local_mocked_bindings(
+    tempest_run_dsprrr_module_structured = function(...) {
+      attempts <<- attempts + 1L
+      if (attempts == 1L) {
+        return(structure(
+          list(
+            output = list(
+              facts = list(list(
+                claim = "Quoteless claim.",
+                sources = list(list(source_id = source$id)),
+                confidence = "high"
+              ))
+            )
+          ),
+          class = "dsprrr_result"
+        ))
+      }
+      structure(
+        list(
+          output = list(
+            facts = list(list(
+              claim = "Quoted claim.",
+              sources = list(list(
+                source_id = source$id,
+                quote = "Body text for source 1"
+              )),
+              confidence = "high"
+            ))
+          )
+        ),
+        class = "dsprrr_result"
+      )
+    }
+  )
+
+  records <- list()
+  tempest:::tempest_extract_facts_from_answer(
+    chat = NULL,
+    answer_text = "Quoted claim.",
+    store = store,
+    module = module,
+    source_ids = source$id,
+    require_evidence_spans = TRUE,
+    record_stage = function(record, output = NULL) {
+      records <<- tempest:::tempest_stage_records_upsert(records, record)
+      invisible(record)
+    }
+  )
+
+  expect_identical(attempts, 2L)
+  expect_length(records, 1L)
+  expect_identical(records[[1]]@status, "succeeded")
+  expect_length(store$list_proposed_claims(), 1L)
+  expect_length(store$list_evidence_spans(), 1L)
+})

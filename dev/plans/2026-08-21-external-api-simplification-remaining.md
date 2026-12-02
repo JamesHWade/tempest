@@ -1,6 +1,6 @@
 # Tempest 0.3 API reset — remaining work
 
-Status: in progress
+Status: Completed and merged (native GitHub stack `#53` merged atomically to `main` at `2e38fc8f43efa56019998374981cb0b58534883f` on 2026-08-22; subsequent contract evolution reconciled at 31 exports + 1 S3 method in PR `#214` / `bf95443`)
 
 Parent plan:
 [`2026-08-20-external-api-simplification.md`](2026-08-20-external-api-simplification.md)
@@ -16,13 +16,16 @@ field defaulting, or backwards-compatibility code.
 
 ## Current stack
 
-GitHub native stack `#53` is active and verified.
+GitHub native stack `#53` merged atomically into `main` at
+`2e38fc8f43efa56019998374981cb0b58534883f` on 2026-08-22.
 
 | Layer | Pull request | Branch | State |
 |---:|---|---|---|
-| 1 | [#51](https://github.com/JamesHWade/tempest/pull/51) | `codex/tempest-api-reset-a-compatibility` | Ready, green, mergeable |
-| 2 | [#52](https://github.com/JamesHWade/tempest/pull/52) | `codex/tempest-api-reset-b-evidence` | Ready, green, mergeable |
-| 3 | not published | `codex/tempest-api-reset-c-schema` | Implementation complete; verification in progress |
+| 1 | [#51](https://github.com/JamesHWade/tempest/pull/51) | `codex/tempest-api-reset-a-compatibility` | Merged (`d0b5e43` -> `2e38fc8`) |
+| 2 | [#52](https://github.com/JamesHWade/tempest/pull/52) | `codex/tempest-api-reset-b-evidence` | Merged (`45f4648` -> `2e38fc8`) |
+| 3 | [#54](https://github.com/JamesHWade/tempest/pull/54) | `codex/tempest-api-reset-c-schema` | Merged (`0a11c04` -> `2e38fc8`) |
+| 4 | [#55](https://github.com/JamesHWade/tempest/pull/55) | `codex/tempest-api-reset-d-product` | Merged (`749bab8` -> `2e38fc8`) |
+| 5 | [#56](https://github.com/JamesHWade/tempest/pull/56) | `codex/tempest-api-reset-e-surfaces` | Merged (`87263c4` -> `2e38fc8`) |
 
 PR #51 is based on `main`. PR #52 is based on PR #51's branch. GitHub reports
 both as members of native stack `#53`, positions 1 and 2. Use `gh stack` for
@@ -186,7 +189,8 @@ Published as #55 at native stack `#53` position 4, ready and green.
 - [x] Update the architecture boundary document to describe only the current
   product API.
 
-Publish PR E above PR D and append it to the same native GitHub stack.
+Published as #56 at native stack `#53` position 5 and merged atomically with the
+full stack at `2e38fc8f43efa56019998374981cb0b58534883f`.
 
 ## Native stack operating procedure
 
@@ -207,18 +211,25 @@ Publish PR E above PR D and append it to the same native GitHub stack.
 
 ## Completion criteria
 
-- [ ] Native GitHub stack membership is correct for every layer.
-- [ ] Every intermediate pull request is independently documented, tested,
+- [x] Native GitHub stack membership is correct for every layer (stack `#53`,
+  positions 1–5: `#51`, `#52`, `#54`, `#55`, `#56`, merged atomically at
+  `2e38fc8`).
+- [x] Every intermediate pull request is independently documented, tested,
   installed, and check-clean.
-- [x] The final namespace has exactly 19 exports and one S3 registration.
-  Verified against a fresh isolated install, not only the dev namespace.
-- [ ] The package has one current expert, resource, run, session, and
+- [x] The final namespace has exactly 19 exports and one S3 registration at
+  stack `#53` merge (`2e38fc8`), verified against a fresh isolated install.
+  Later deliveries intentionally evolved the contract to 31 exports + 1 S3
+  method (`tests/testthat/fixtures/public-api-current.txt`, reconciled in PR
+  `#214` / `bf95443`).
+- [x] The package has one current expert, resource, run, session, and
   persistence representation with no old reader or compatibility branch.
-- [ ] STORM, Co-STORM, Shiny, Graft authority, Deputy correlation, persistence,
+- [x] STORM, Co-STORM, Shiny, Graft authority, Deputy correlation, persistence,
   progress, telemetry, and promotion remain deterministic and fail closed.
 - [x] The full source and installed suites pass without network access,
   credentials, or provider calls. PR E: 107 source files with zero failures
   and zero skips; 107 installed files with zero failures and one expected
   skip for a compiler path absent from an installed package.
-- [ ] The parent plan and GitHub issue contain final commit, PR, test, and stack
-  merge evidence before closure.
+- [x] The parent plan and GitHub issue `#83` contain final commit, PR, test,
+  stack merge (`2e38fc8`), export-by-export reconciliation (`bf95443` / PR
+  `#214`), and closed cross-repository consumer proof (`JamesHWade/graft#41`)
+  evidence before closure.

@@ -147,7 +147,7 @@ TempestResource <- S7::new_class(
 )
 
 tempest_is_exact_resource <- function(x) {
-  identical(S7::S7_class(x), TempestResource)
+  tempest_is_exact_s7_class(x, TempestResource)
 }
 
 tempest_resource_safe_scalar <- function(value, arg, identifier = FALSE) {

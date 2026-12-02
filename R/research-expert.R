@@ -137,7 +137,7 @@ tempest_expert <- function(
 }
 
 tempest_is_exact_expert <- function(expert) {
-  identical(S7::S7_class(expert), TempestExpertProfile)
+  tempest_is_exact_s7_class(expert, TempestExpertProfile)
 }
 
 tempest_validate_experts <- function(experts, arg = "experts") {

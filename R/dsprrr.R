@@ -350,15 +350,16 @@ tempest_make_dsprrr_modules <- function(config) {
         ),
         output_type = facts_type,
         instructions = paste(
-          "Extract atomic factual claims from the answer.",
-          "Only extract claims explicitly supported by citations or source annotations.",
+          "Extract up to 8 key atomic factual claims from the answer, focusing on the highest-signal findings.",
+          "Only extract claims explicitly supported by sources that have a captured source excerpt in source_context.",
           "When source_context is empty, only use explicit citations like [Sxxxxxxxxxxxx].",
-          "When source_context is present, return only source_id values listed there.",
+          "When source_context is present, return only source_id values listed there that have a captured source excerpt.",
           "Use source_ids as the set of provider-native sources attached to this turn.",
           "Do not use a known source unless the answer text or provider-native turn context supports the claim.",
-          "Every quote must be a verbatim contiguous substring of captured source context, including exact capitalization and Markdown.",
-          "Never quote answer-only prose; omit the quote when no captured source excerpt contains it.",
-          "Never add formatting or ellipses to a quote; omit it when no exact quote is available.",
+          "Every cited source on every extracted claim must include a quote that is a verbatim contiguous substring of captured source context.",
+          "Copy a complete verbatim supporting sentence or self-contained clause from the captured excerpt (including its subject and finding) so an independent verifier reading only that quote can confirm the claim; avoid formulas, subscripts, or broken lines when possible.",
+          "Scope each claim strictly to what its verbatim quote directly states; do not add species, quantities, or qualifiers absent from the quote.",
+          "Never quote answer-only prose and never add formatting or ellipses; omit a source (or omit the claim) if no verbatim quote exists in its captured excerpt.",
           "Include support_score in [0,1] when source support is clear; omit it when unscored.",
           "Do not infer or invent facts.",
           sep = "\n"
@@ -374,7 +375,7 @@ tempest_make_dsprrr_modules <- function(config) {
         output_type = tempest_type_verification(),
         instructions = paste(
           "Judge whether the cited source excerpts support the claim.",
-          "Return a status, a support score in [0,1], and a short rationale.",
+          "Return a status, a short rationale, and a support score in [0,1] (omit score when status is unverifiable).",
           sep = "\n"
         )
       )

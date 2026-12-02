@@ -105,7 +105,7 @@ tempest_app <- function(
 }
 
 tempest_shiny_provider_timeout <- function() {
-  timeout_s <- getOption("tempest.shiny.provider_timeout_s", 120)
+  timeout_s <- getOption("tempest.shiny.provider_timeout_s", 300)
   if (
     !is.numeric(timeout_s) ||
       length(timeout_s) != 1L ||

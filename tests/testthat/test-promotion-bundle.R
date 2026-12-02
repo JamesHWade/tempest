@@ -948,3 +948,15 @@ test_that("promotion manifest requires an exact numeric current version", {
     class = "tempest_promotion_persistence_error"
   )
 })
+
+test_that("promotion proof restoration accepts JSON-parsed integer scores for exact whole-number doubles", {
+  fixture <- test_promotion_fixture("storm")
+  bundle <- tempest_promotion_bundle(fixture$research)
+  data <- tempest:::tempest_promotion_bundle_data(bundle)
+  # Simulate jsonlite::fromJSON() parsing JSON whole numbers (1, 0) as integer
+  data$proof$claim_supports[[1L]]$support_score <- 1L
+  data$proof$evidence_spans[[1L]]$relevance_score <- 1L
+  restored <- tempest:::tempest_promotion_restore_proof(data$proof)
+  expect_identical(restored$claim_supports[[1L]]@support_score, 1.0)
+  expect_equal(restored$evidence_spans[[1L]]@relevance_score, 1)
+})

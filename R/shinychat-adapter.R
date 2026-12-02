@@ -369,7 +369,7 @@ tempest_shinychat_completion_client <- function(client, on_completion) {
   stream_async <- client$stream_async
   proxy <- tempest_deputy_chat_proxy(client)
   proxy$stream_async <- function(...) {
-    source <- stream_async(...)
+    source <- do.call(stream_async, rlang::list2(...))
     completion_id <- tempest_agent_completion_id(source)
     completed <- FALSE
     state <- new.env(parent = emptyenv())

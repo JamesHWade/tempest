@@ -144,7 +144,8 @@ mod_storm_server <- function(id, config, store) {
         max_rounds,
         progress_stream_path,
         progress_run_id,
-        otel_enabled
+        otel_enabled,
+        provider_timeout_s
       ) {
         job <- mirai::mirai(
           {
@@ -159,7 +160,8 @@ mod_storm_server <- function(id, config, store) {
               progress_run_id = progress_run_id,
               progress_collector = progress_collector,
               tempest_run_factory = tempest_run_factory,
-              otel_enabled = otel_enabled
+              otel_enabled = otel_enabled,
+              provider_timeout_s = provider_timeout_s
             )
           },
           topic = topic,
@@ -170,6 +172,7 @@ mod_storm_server <- function(id, config, store) {
           progress_stream_path = progress_stream_path,
           progress_run_id = progress_run_id,
           otel_enabled = otel_enabled,
+          provider_timeout_s = provider_timeout_s,
           package_root = storm_package_root(),
           progress_collector = storm_worker_progress_collector,
           storm_runner = storm_run_with_progress,
@@ -227,6 +230,7 @@ mod_storm_server <- function(id, config, store) {
         }
       )
       otel_enabled <- tempest:::tempest_otel_worker_intent()
+      provider_timeout_s <- tempest:::tempest_shiny_provider_timeout()
       storm_task$invoke(
         topic = topic,
         cfg = worker_state$config,
@@ -235,7 +239,8 @@ mod_storm_server <- function(id, config, store) {
         max_rounds = input$max_rounds %||% 3,
         progress_stream_path = progress_stream$path,
         progress_run_id = progress_run_id,
-        otel_enabled = otel_enabled
+        otel_enabled = otel_enabled,
+        provider_timeout_s = provider_timeout_s
       )
     })
 
@@ -502,7 +507,7 @@ storm_worker_progress_collector <- function(
   events <- list()
 
   event_data <- function(event) {
-    data <- tempest:::tempest_progress_event_data(event)
+    data <- tempest:::tempest_progress_event_record(event)
     if (!include_payload) {
       data$payload <- list()
     }
@@ -692,8 +697,19 @@ storm_run_with_progress <- function(
   progress_run_id = NULL,
   progress_collector = storm_worker_progress_collector,
   tempest_run_factory = storm_worker_tempest_run,
-  otel_enabled = FALSE
+  otel_enabled = FALSE,
+  provider_timeout_s = NULL
 ) {
+  if (
+    is.numeric(provider_timeout_s) &&
+      length(provider_timeout_s) == 1L &&
+      !is.na(provider_timeout_s) &&
+      is.finite(provider_timeout_s) &&
+      provider_timeout_s > 0
+  ) {
+    old_timeout <- options(ellmer_timeout_s = provider_timeout_s)
+    on.exit(options(old_timeout), add = TRUE)
+  }
   collector <- progress_collector(
     include_payload = TRUE,
     stream_path = progress_stream_path

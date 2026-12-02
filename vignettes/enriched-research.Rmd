@@ -24,7 +24,7 @@ self-contained HTML article and integrity-checked bundle.
 
 <div class="tempest-callout">
 <strong>Inspect a published live report:</strong> see the
-<a href="../live-research/index.html">hosted CO2 grass experiment report</a>
+<a href="https://jameshwade.github.io/tempest/live-research/index.html">hosted CO2 grass experiment report</a>
 with executed charts, downloadable CSVs, source notes, and provenance records.
 </div>
 
@@ -203,7 +203,7 @@ clearly as artwork rather than evidence, and validates the output bundle with
 
 ### About the hosted live qualification report
 
-The [hosted reader edition](../live-research/index.html) was produced from a
+The [hosted reader edition](https://jameshwade.github.io/tempest/live-research/index.html) was produced from a
 supervised live run (`gpt-6.1-sol` + `gpt-image-2.6-flare`) with human review
 of the OCR'd 1990 source, analysis plan, and synthesis rounding. Its descriptive
 unpaired group averages across all seven concentrations are **−10.14** for

@@ -69,7 +69,7 @@ TempestKnowledge <- S7::new_class(
 )
 
 tempest_is_knowledge <- function(x) {
-  identical(S7::S7_class(x), TempestKnowledge)
+  tempest_is_exact_s7_class(x, TempestKnowledge)
 }
 
 # Accepted Claims carry their exact statement text as metadata so the briefing

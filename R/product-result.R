@@ -72,7 +72,7 @@ TempestResult <- S7::new_class(
 )
 
 tempest_is_product_result <- function(x) {
-  identical(S7::S7_class(x), TempestResult)
+  tempest_is_exact_s7_class(x, TempestResult)
 }
 
 # Build the cohesive result from the internal STORM product values.
