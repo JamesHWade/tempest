@@ -189,6 +189,52 @@ tempest_enriched_plan_type <- function() {
   )
 }
 
+tempest_enriched_empty_plan <- function(context, x = NULL) {
+  lines <- strsplit(context$report_md %||% "", "\n", fixed = TRUE)[[1L]]
+  trimmed <- trimws(lines)
+  heading_idx <- which(grepl("^#\\s+", trimmed))
+  if (!length(heading_idx)) {
+    heading_idx <- which(grepl("^#{1,6}\\s+", trimmed))
+  }
+  fallback_title <- NULL
+  if (S7::S7_inherits(x, TempestResult)) {
+    if (rlang::is_string(x@title) && nzchar(trimws(x@title))) {
+      fallback_title <- trimws(x@title)
+    } else if (rlang::is_string(x@topic) && nzchar(trimws(x@topic))) {
+      fallback_title <- trimws(x@topic)
+    }
+  } else if (inherits(x, "TempestSession")) {
+    if (rlang::is_string(x$topic) && nzchar(trimws(x$topic))) {
+      fallback_title <- trimws(x$topic)
+    }
+  }
+  title <- if (length(heading_idx) > 0L) {
+    trimws(sub("^#+\\s+", "", trimmed[[heading_idx[[1L]]]]))
+  } else if (!is.null(fallback_title)) {
+    fallback_title
+  } else {
+    "Research report"
+  }
+  if (!nzchar(title)) {
+    title <- fallback_title %||% "Research report"
+  }
+  body_lines <- trimmed[nzchar(trimmed) & !grepl("^#", trimmed)]
+  summary <- if (length(body_lines) > 0L) {
+    trimws(substr(body_lines[[1L]], 1L, 600L))
+  } else {
+    ""
+  }
+  if (!nzchar(summary)) {
+    summary <- "Research report compiled from verified evidence without additional computed analyses or illustrations."
+  }
+  list(
+    title = title,
+    summary = summary,
+    analyses = list(),
+    illustrations = list()
+  )
+}
+
 tempest_enriched_plan <- function(
   context,
   sources,
@@ -218,11 +264,24 @@ tempest_enriched_plan <- function(
       "Respect the task budget; empty collections are valid."
     )
   ))
+  planner_sources <- sources[intersect(
+    c(
+      "id",
+      "resource_kind",
+      "locator",
+      "url",
+      "title",
+      "media_type",
+      "snippet",
+      "fetched_at"
+    ),
+    names(sources)
+  )]
   result <- dsprrr::run(
     program,
     research = context$report_md,
     sources = jsonlite::toJSON(
-      sources,
+      planner_sources,
       dataframe = "rows",
       auto_unbox = TRUE,
       na = "null"
@@ -644,12 +703,16 @@ tempest_enrich_report <- function(
     plan <- tryCatch(
       {
         if (is.null(planner)) {
-          tempest_enriched_plan(
-            context,
-            sources,
-            max_analyses,
-            max_illustrations
-          )
+          if (max_analyses == 0L && max_illustrations == 0L) {
+            tempest_enriched_empty_plan(context, x = x)
+          } else {
+            tempest_enriched_plan(
+              context,
+              sources,
+              max_analyses,
+              max_illustrations
+            )
+          }
         } else {
           planner(
             report = context$report_md,

@@ -2,7 +2,7 @@
 
 Tracking issue: [GitHub #83](https://github.com/JamesHWade/tempest/issues/83) (formerly Kata `pjsd`)
 
-Status: PR C #54 and PR D #55 ready and green; PR E implemented, verification in progress
+Status: Completed and merged (native GitHub stack #53 merged to `main` at `2e38fc8f43efa56019998374981cb0b58534883f` on 2026-08-22); the 19-export and native-Graft-view targets were later superseded by the 31-export contract in `tests/testthat/fixtures/public-api-current.txt` (reconciled in PR #214 / `bf95443`)
 
 Audit basis: Tempest `main` commit
 `21e1794fa9695f383c4b31d413d2c40b58a15ac7` on 2026-08-20
@@ -701,47 +701,57 @@ temporarily stale public contract is not an acceptable intermediate state.
 
 ## Verification
 
-### Contract gates
+### Final status (reconciled)
 
-- [ ] The current API fixture matches source and stripped installed namespaces
+- **Stack merge (`2026-08-22`):** Native GitHub stack `#53` (PRs `#51` `d0b5e43`, `#52` `45f4648`, `#54` `0a11c04`, `#55` `749bab8`, `#56` `87263c4`) merged atomically into `main` at `2e38fc8f43efa56019998374981cb0b58534883f`, delivering the 19-export / 1-S3-method reset with two documented deviations (`TempestSession$publish()` in place of R6-reserved `finalize()`, and the `tempest_knowledge` S3 class on `TempestKnowledge` so `print.tempest_knowledge()` dispatches).
+- **Subsequent contract evolution (reconciled in PR `#214` / `bf95443`):** Artifact-selection admission (`#82`), Graft API4 (`#182`), supported host-retriever constructors (`#183`), the read-only MCP card (`#185`), advisory scientific claim review (`#190`), and opt-in enriched reports / Researcher app (`#191`) intentionally superseded the original 19-export count and native-Graft-view/proposal-to-receipt requirements while preserving the strict-format, zero-alias product boundary. The authoritative contract is `tests/testthat/fixtures/public-api-current.txt` (31 exports + `print.tempest_knowledge()`, 6 `TempestSession` methods, 6 read-only active bindings, 9 `TempestExpert` S7 properties).
+- **Cross-application consumer lifecycle proof:** Completed and closed in `JamesHWade/graft#41` on `2026-11-21`.
+
+### Contract gates (verified at stack `#53` merge `2e38fc8`)
+
+- [x] The current API fixture matches source and stripped installed namespaces
   exactly once.
-- [ ] Public-formals and object-surface fixtures match exactly.
-- [ ] Static search finds no removed export, alias, old field, Agent Skill,
+- [x] Public-formals and object-surface fixtures match exactly.
+- [x] Static search finds no removed export, alias, old field, Agent Skill,
   SDK-compat call, legacy source constructor, or old-format branch in
   executable code or user-facing documentation.
-- [ ] `devtools::document()` produces only intended namespace and help changes.
-- [ ] `pkgdown::check_pkgdown()` reports no missing or unindexed topics.
+- [x] `devtools::document()` produces only intended namespace and help changes.
+- [x] `pkgdown::check_pkgdown()` reports no missing or unindexed topics.
 
-### Product gates
+### Product gates (verified at stack `#53` merge `2e38fc8`)
 
-- [ ] Deterministic STORM and Co-STORM product tests pass through only retained
+- [x] Deterministic STORM and Co-STORM product tests pass through only retained
   entry points and accessors.
-- [ ] A pinned Graft view supplies bounded accepted knowledge to both workflows
+- [x] A pinned Graft view supplies bounded accepted knowledge to both workflows
   without exposing a workspace or resource constructor; every consumed record
-  has exact revision provenance and citeable evidence content.
-- [ ] Out-of-scope records and truncated joins fail before provider work;
+  has exact revision provenance and citeable evidence content. *(Subsequently
+  superseded by artifact-selection admission in `#82` and host-retriever
+  constructors in `#183`.)*
+- [x] Out-of-scope records and truncated joins fail before provider work;
   hostile accepted text remains quoted evidence and cannot alter instruction or
   execution authority.
-- [ ] Session save/resume, report, evidence, trajectory review, and promotion
+- [x] Session save/resume, report, evidence, trajectory review, and promotion
   pass under the one current format.
-- [ ] Deputy session/run correlation remains exact without SDK compatibility.
-- [ ] Graft proposal, review pin, host commit, and receipt verification remain
-  separate and fail closed.
-- [ ] Bundled desktop/mobile Shiny journeys pass through `tempest_app()`.
-- [ ] Progress, cancellation, privacy, and telemetry do not change product
+- [x] Deputy session/run correlation remains exact without SDK compatibility.
+- [x] Graft proposal, review pin, host commit, and receipt verification remain
+  separate and fail closed. *(Native Graft plan/receipt coupling subsequently
+  retired in `#82`/`#84` in favor of explicit host acceptance over artifact
+  selections.)*
+- [x] Bundled desktop/mobile Shiny journeys pass through `tempest_app()`.
+- [x] Progress, cancellation, privacy, and telemetry do not change product
   results or persisted bytes.
 
-### Release-quality gates
+### Release-quality gates (verified at stack `#53` merge `2e38fc8`)
 
-- [ ] Focused tests pass after each PR.
-- [ ] The full parallel package suite passes with no failures, errors,
+- [x] Focused tests pass after each PR.
+- [x] The full parallel package suite passes with no failures, errors,
   warnings, or unexpected skips at the stack tip.
-- [ ] Fresh source build, install-with-tests, installed suite, pkgdown, and
+- [x] Fresh source build, install-with-tests, installed suite, pkgdown, and
   ordinary `R CMD check` are clean.
-- [ ] All tracked R files parse.
-- [ ] `air format --check .` passes.
-- [ ] `git diff --check` passes.
-- [ ] No network access, credentials, or provider calls are required by tests.
+- [x] All tracked R files parse.
+- [x] `air format --check .` passes.
+- [x] `git diff --check` passes.
+- [x] No network access, credentials, or provider calls are required by tests.
 
 ## Risks and rollback
 

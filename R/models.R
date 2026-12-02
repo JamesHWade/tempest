@@ -679,7 +679,7 @@ ResearchWorkspace <- R6::R6Class(
       }
       records <- lapply(seq_along(reviews), function(index) {
         review <- reviews[[index]]
-        if (!identical(S7::S7_class(review), TempestClaimReview)) {
+        if (!tempest_is_exact_s7_class(review, TempestClaimReview)) {
           tempest_research_workspace_abort(
             "Claim-review entry {.val {index}} must be an exact TempestClaimReview value."
           )
@@ -951,7 +951,7 @@ ResearchWorkspace <- R6::R6Class(
       review_ids <- sort(ls(private$claim_reviews_value, all.names = TRUE))
       for (review_id in review_ids) {
         review <- private$claim_reviews_value[[review_id]]
-        if (!identical(S7::S7_class(review), TempestClaimReview)) {
+        if (!tempest_is_exact_s7_class(review, TempestClaimReview)) {
           tempest_research_workspace_abort(
             "Claim-review storage must contain exact TempestClaimReview values."
           )

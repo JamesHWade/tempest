@@ -1,5 +1,6 @@
 test_that("tempest_bs_theme builds a Bootstrap 5 theme with dark-mode rules and no web fonts", {
   skip_if_not_installed("bslib")
+  skip_if_not_installed("sass")
   withr::local_options(sass.cache = FALSE)
 
   theme <- tempest:::tempest_bs_theme()

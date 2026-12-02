@@ -1970,6 +1970,59 @@ test_that("STORM worker uses a local serializable progress collector", {
   )
 })
 
+test_that("STORM worker progress collector accepts canonical plain progress records", {
+  app <- source_shiny_modules()
+  stream_path <- withr::local_tempfile(fileext = ".ndjson")
+  collector <- app$storm_worker_progress_collector(
+    include_payload = TRUE,
+    stream_path = stream_path
+  )
+  callback <- tempest:::tempest_progress_callback(collector$record)
+  event <- tempest_progress_event(
+    event_id = "plain-record-start",
+    run_id = "worker-run",
+    workflow = "storm",
+    event_type = "stage",
+    status = "started",
+    stage = "perspectives",
+    payload = list(count = 2L)
+  )
+
+  callback(event)
+  data <- collector$data()
+
+  expect_length(data, 1L)
+  expect_identical(data[[1]]$event_id, "plain-record-start")
+  expect_identical(data[[1]]$stage, "perspectives")
+  expect_identical(data[[1]]$payload$count, 2L)
+  expect_length(app$storm_read_progress_stream(stream_path), 1L)
+})
+
+test_that("storm_run_with_progress forwards provider_timeout_s and restores prior option", {
+  app <- source_shiny_modules()
+  withr::local_options(ellmer_timeout_s = 45)
+  observed_timeout <- NULL
+
+  res <- app$storm_run_with_progress(
+    topic = "Timeout test",
+    cfg = tempest_config(),
+    n_experts = 1L,
+    strategy = "key_questions",
+    max_rounds = 1L,
+    provider_timeout_s = 300,
+    tempest_run_factory = function(package_root) {
+      function(...) {
+        observed_timeout <<- getOption("ellmer_timeout_s")
+        list(ok = TRUE)
+      }
+    }
+  )
+
+  expect_identical(observed_timeout, 300)
+  expect_identical(getOption("ellmer_timeout_s"), 45)
+  expect_identical(res$result$ok, TRUE)
+})
+
 test_that("STORM worker writes progress events to a stream", {
   app <- source_shiny_modules()
   stream_path <- withr::local_tempfile(fileext = ".ndjson")

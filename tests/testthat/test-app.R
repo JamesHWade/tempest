@@ -43,7 +43,7 @@ test_that("tempest_app validates dependencies and delegates to the app runner", 
   expect_match(called$app_dir, "shiny$")
   expect_equal(called$args$port, 9999L)
   expect_equal(called$args$launch.browser, FALSE)
-  expect_equal(called$provider_timeout_s, 120)
+  expect_equal(called$provider_timeout_s, 300)
 
   tempest_app(9876L, launch.browser = FALSE)
   expect_identical(called$args, list(9876L, launch.browser = FALSE))

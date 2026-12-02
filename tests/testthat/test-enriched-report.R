@@ -230,6 +230,80 @@ test_that("custom planning gets exact research and respects budgets", {
   expect_identical(dir.exists(destination), FALSE)
 })
 
+test_that("zero-budget enrichment builds a deterministic plan without calling the LLM planner", {
+  fixture <- test_promotion_fixture("storm")
+  destination <- file.path(withr::local_tempdir(), "zero-budget")
+  local_mocked_bindings(
+    tempest_enriched_plan = function(...) stop("planner must not be called")
+  )
+
+  result <- tempest_enrich_report(
+    fixture$research,
+    destination,
+    max_analyses = 0L,
+    max_illustrations = 0L
+  )
+
+  expect_identical(result@status, "complete")
+  expect_identical(file.exists(file.path(destination, "index.html")), TRUE)
+  plan <- jsonlite::read_json(file.path(destination, "plan.json"))
+  expect_length(plan$analyses, 0L)
+  expect_length(plan$illustrations, 0L)
+
+  headingless <- tempest_enriched_empty_plan(
+    list(report_md = "Plain prose summary without a markdown heading."),
+    x = fixture$research
+  )
+  expect_identical(headingless$title, fixture$research@title)
+  expect_identical(
+    headingless$summary,
+    "Plain prose summary without a markdown heading."
+  )
+  h2_only <- tempest_enriched_empty_plan(
+    list(report_md = "## Section overview\n\nSummary body.")
+  )
+  expect_identical(h2_only$title, "Section overview")
+  expect_identical(h2_only$summary, "Summary body.")
+})
+
+test_that("completed STORM context accepts atomic character vectors in perspectives projections", {
+  fixture <- test_promotion_fixture("storm")
+  research <- fixture$research
+  research@perspectives[[1L]]$key_questions <- c(
+    "Question one?",
+    "Question two?"
+  )
+  state <- research@state
+  state$perspectives <- tempest:::tempest_storm_state_structured(
+    research@perspectives,
+    "perspectives"
+  )
+  expect_identical(
+    is.character(research@perspectives[[1L]]$key_questions),
+    TRUE
+  )
+  expect_identical(
+    is.list(state$perspectives[[1L]]$key_questions),
+    TRUE
+  )
+  expect_identical(
+    tempest:::tempest_completed_product_storm_perspectives(
+      research@perspectives,
+      stop
+    ),
+    state$perspectives
+  )
+  tampered <- research@perspectives
+  tampered[[1L]]$key_questions <- c("Different question?", "Question two?")
+  expect_identical(
+    identical(
+      tempest:::tempest_completed_product_storm_perspectives(tampered, stop),
+      state$perspectives
+    ),
+    FALSE
+  )
+})
+
 test_that("special files and undeclared directory links are rejected before reading", {
   skip_on_os("windows")
   root <- withr::local_tempdir()

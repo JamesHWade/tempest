@@ -162,7 +162,7 @@ tempest_researcher_app_callr_entry <- function(
   work,
   result_path,
   release_path,
-  timeout_s = 120
+  timeout_s = 300
 ) {
   owned_store <- NULL
   tryCatch(

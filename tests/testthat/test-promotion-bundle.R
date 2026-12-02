@@ -948,3 +948,44 @@ test_that("promotion manifest requires an exact numeric current version", {
     class = "tempest_promotion_persistence_error"
   )
 })
+
+test_that("promotion proof restoration accepts JSON-parsed integer scores for exact whole-number doubles", {
+  fixture <- test_promotion_fixture("storm")
+  bundle <- tempest_promotion_bundle(fixture$research)
+  data <- tempest:::tempest_promotion_bundle_data(bundle)
+  # Simulate jsonlite::fromJSON() parsing JSON whole numbers (1, 0) as integer
+  data$proof$claim_supports[[1L]]$support_score <- 1L
+  data$proof$evidence_spans[[1L]]$relevance_score <- 1L
+  restored <- tempest:::tempest_promotion_restore_proof(data$proof)
+  expect_identical(restored$claim_supports[[1L]]@support_score, 1.0)
+  expect_equal(restored$evidence_spans[[1L]]@relevance_score, 1)
+})
+
+test_that("serialized TempestResult preserves exact S7 class checks across workers while rejecting subclasses", {
+  fixture <- test_promotion_fixture("storm")
+  round_tripped <- unserialize(serialize(fixture$research, NULL))
+  reference <- round_tripped@manifest@deliverables$report_md[
+    c("report_id", "sha256")
+  ]
+
+  expect_identical(tempest:::tempest_is_product_result(round_tripped), TRUE)
+  expect_no_error(
+    tempest:::tempest_product_authority_validate(
+      manifest = round_tripped@manifest,
+      stage_records = round_tripped@state$stage_records,
+      workspace = round_tripped@workspace,
+      report_md = round_tripped@report_md,
+      report_reference = reference,
+      config = round_tripped@config,
+      experts = round_tripped@experts,
+      product_state = round_tripped@state,
+      require_publishable = TRUE
+    )
+  )
+  bundle <- tempest_promotion_bundle(round_tripped)
+  expect_identical(bundle@research_run_id, fixture$research@run_id)
+  expect_identical(
+    tempest:::tempest_is_exact_resource(test_subclassed_resource()),
+    FALSE
+  )
+})

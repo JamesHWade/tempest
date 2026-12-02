@@ -260,10 +260,24 @@ tempest_upsert_native_resource <- function(store, resource) {
   if (is.null(resource)) {
     return(NA_character_)
   }
-  resource <- tempest_merge_resource_record(
-    store$get_retrieved_resource(resource@resource_id),
-    resource
-  )
+  existing <- store$get_retrieved_resource(resource@resource_id)
+  if (
+    is.null(existing) &&
+      !tempest_is_accepted_knowledge_resource(resource) &&
+      is.finite(store$max_sources)
+  ) {
+    current_count <- sum(
+      !vapply(
+        store$list_retrieved_resources(),
+        tempest_is_accepted_knowledge_resource,
+        logical(1)
+      )
+    )
+    if (current_count >= store$max_sources) {
+      return(NA_character_)
+    }
+  }
+  resource <- tempest_merge_resource_record(existing, resource)
   store$upsert_retrieved_resource(resource)
   resource@resource_id
 }
@@ -527,7 +541,11 @@ tempest_tool_review_functions <- function(workspace) {
   get_retrieved_source <- function(source_id, excerpt_chars = 1200L) {
     src <- workspace$get_retrieved_source(source_id)
     if (is.null(src)) {
-      return(NULL)
+      return(list(
+        found = FALSE,
+        source_id = source_id,
+        error = "Source not found in session workspace."
+      ))
     }
     tempest_tool_source_payload(src, excerpt_chars = excerpt_chars)
   }
@@ -549,7 +567,11 @@ tempest_tool_review_functions <- function(workspace) {
   get_proposed_claim <- function(claim_id) {
     claim <- workspace$get_proposed_claim(claim_id)
     if (is.null(claim)) {
-      return(NULL)
+      return(list(
+        found = FALSE,
+        claim_id = claim_id,
+        error = "Claim not found in session workspace."
+      ))
     }
     tempest_tool_claim_payload(
       claim,
@@ -561,7 +583,11 @@ tempest_tool_review_functions <- function(workspace) {
   get_evidence_for_proposed_claim <- function(claim_id) {
     claim <- workspace$get_proposed_claim(claim_id)
     if (is.null(claim)) {
-      return(NULL)
+      return(list(
+        found = FALSE,
+        claim_id = claim_id,
+        error = "Claim not found in session workspace."
+      ))
     }
     spans <- workspace$get_evidence_for_proposed_claim(claim_id)
     list(

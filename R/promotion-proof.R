@@ -358,7 +358,7 @@ tempest_promotion_workspace_claim_reviews <- function(workspace) {
     )
   }
   rows <- lapply(reviews, function(review) {
-    if (!identical(S7::S7_class(review), TempestClaimReview)) {
+    if (!tempest_is_exact_s7_class(review, TempestClaimReview)) {
       tempest_promotion_abort(
         "ResearchWorkspace claim reviews must use TempestClaimReview values."
       )
@@ -649,6 +649,24 @@ tempest_promotion_validate_proof_credentials <- function(
   invisible(TRUE)
 }
 
+tempest_promotion_normalize_json_double_fields <- function(rows, fields) {
+  lapply(rows, function(row) {
+    for (field in fields) {
+      value <- row[[field]]
+      if (
+        is.integer(value) &&
+          !is.object(value) &&
+          is.null(names(value)) &&
+          length(value) == 1L &&
+          !is.na(value)
+      ) {
+        row[[field]] <- as.double(value)
+      }
+    }
+    row
+  })
+}
+
 tempest_promotion_restore_proof <- function(proof) {
   tempest_promotion_assert_exact_row(
     proof,
@@ -715,32 +733,46 @@ tempest_promotion_restore_proof <- function(proof) {
       resources,
       tempest_promotion_resource_proof_row
     )),
-    claims = unname(lapply(claims, tempest_promotion_claim_proof_row)),
-    evidence_spans = unname(lapply(
-      spans,
-      tempest_promotion_evidence_span_proof_row
-    )),
-    claim_supports = unname(lapply(
-      supports,
-      tempest_promotion_claim_support_proof_row
-    )),
+    claims = tempest_promotion_normalize_json_double_fields(
+      unname(lapply(claims, tempest_promotion_claim_proof_row)),
+      c("support_score", "contradiction_score", "source_quality_score")
+    ),
+    evidence_spans = tempest_promotion_normalize_json_double_fields(
+      unname(lapply(
+        spans,
+        tempest_promotion_evidence_span_proof_row
+      )),
+      "relevance_score"
+    ),
+    claim_supports = tempest_promotion_normalize_json_double_fields(
+      unname(lapply(
+        supports,
+        tempest_promotion_claim_support_proof_row
+      )),
+      "support_score"
+    ),
     claim_reviews = unname(lapply(
       restored$claim_reviews,
       tempest_promotion_claim_review_proof_row
     ))
   )
-  if (
-    !identical(
-      round_trip,
-      list(
-        resources = resource_rows,
-        claims = claim_rows,
-        evidence_spans = span_rows,
-        claim_supports = support_rows,
-        claim_reviews = review_rows
-      )
-    )
-  ) {
+  expected_rows <- list(
+    resources = resource_rows,
+    claims = tempest_promotion_normalize_json_double_fields(
+      claim_rows,
+      c("support_score", "contradiction_score", "source_quality_score")
+    ),
+    evidence_spans = tempest_promotion_normalize_json_double_fields(
+      span_rows,
+      "relevance_score"
+    ),
+    claim_supports = tempest_promotion_normalize_json_double_fields(
+      support_rows,
+      "support_score"
+    ),
+    claim_reviews = review_rows
+  )
+  if (!identical(round_trip, expected_rows)) {
     tempest_promotion_abort(
       "Promotion proof rows must restore without defaults or coercion."
     )

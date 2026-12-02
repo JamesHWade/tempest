@@ -60,7 +60,12 @@ test_that("retrieval tools expose canonical research vocabulary", {
   claim <- by_name("get_proposed_claim")(added$claim_id)
   expect_equal(claim$claim_id, added$claim_id)
   expect_equal(claim$retrieved_resources[[1]]$source_id, source_id)
-  expect_equal(by_name("get_proposed_claim")("Cmissing"), NULL)
+  missing_claim <- by_name("get_proposed_claim")("Cmissing")
+  expect_identical(missing_claim$found, FALSE)
+  expect_identical(missing_claim$claim_id, "Cmissing")
+  missing_source <- by_name("get_retrieved_source")("Smissing")
+  expect_identical(missing_source$found, FALSE)
+  expect_identical(missing_source$source_id, "Smissing")
 
   span <- tempest:::tempest_evidence_span(
     source_id = source_id,
@@ -73,7 +78,9 @@ test_that("retrieval tools expose canonical research vocabulary", {
   expect_equal(evidence$claim$claim_id, added$claim_id)
   expect_equal(evidence$evidence_spans[[1]]$quote, "Photosynthesis")
   expect_equal(evidence$cited_sources[[1]]$source_id, source_id)
-  expect_equal(by_name("get_evidence_for_proposed_claim")("Cmissing"), NULL)
+  missing_evidence <- by_name("get_evidence_for_proposed_claim")("Cmissing")
+  expect_identical(missing_evidence$found, FALSE)
+  expect_identical(missing_evidence$claim_id, "Cmissing")
 
   expect_length(by_name("list_unsupported_proposed_claims")(), 0)
   store$verify_proposed_claims_batch(
@@ -399,6 +406,50 @@ test_that("URL-only native citations do not capture the model answer", {
     jsonlite::toJSON(data, auto_unbox = TRUE, null = "null"),
     model_answer,
     fixed = TRUE
+  )
+})
+
+test_that("native harvesting respects ResearchWorkspace max_sources without failing", {
+  workspace <- tempest_research_workspace(max_sources = 2L)
+  ids <- tempest:::tempest_harvest_native_sources_from_json(
+    list(
+      annotations = list(
+        list(url = "https://example.org/a", title = "A"),
+        list(url = "https://example.org/b", title = "B"),
+        list(url = "https://example.org/c", title = "C")
+      )
+    ),
+    workspace
+  )
+
+  expect_identical(
+    ids,
+    c(
+      tempest_source_id("https://example.org/a"),
+      tempest_source_id("https://example.org/b")
+    )
+  )
+  expect_length(workspace$list_retrieved_resources(), 2L)
+
+  merged_ids <- tempest:::tempest_harvest_native_sources_from_json(
+    list(
+      annotations = list(
+        list(
+          url = "https://example.org/a",
+          title = "A",
+          content = "Updated evidence for existing source A."
+        ),
+        list(url = "https://example.org/d", title = "D")
+      )
+    ),
+    workspace
+  )
+
+  expect_identical(merged_ids, tempest_source_id("https://example.org/a"))
+  expect_length(workspace$list_retrieved_resources(), 2L)
+  expect_identical(
+    workspace$get_retrieved_resource(merged_ids[[1]])@content,
+    "Updated evidence for existing source A."
   )
 })
 

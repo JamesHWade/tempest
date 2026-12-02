@@ -829,3 +829,42 @@ test_that("shinychat citation sanitizer is scoped to the adapter root", {
   expect_match(script, "MutationObserver", fixed = TRUE)
   expect_match(script, "tempestCitationSanitizer", fixed = TRUE)
 })
+
+test_that("shinychat completion client splices dynamic dots for shinychat 0.5", {
+  captured <- NULL
+  client <- structure(
+    list(
+      stream_async = function(..., stream = "text", controller = NULL) {
+        captured <<- list(
+          messages = list(...),
+          stream = stream,
+          controller = controller
+        )
+        source <- coro::async_generator(function() {
+          coro::yield("chunk")
+          coro::exhausted()
+        })()
+        tempest:::tempest_agent_completion_tag(source, "completion-splice")
+      }
+    ),
+    class = c("TempestDeputyChatAdapter", "Chat", "list")
+  )
+  proxy <- tempest:::tempest_shinychat_completion_client(
+    client,
+    function(completion_id) NULL
+  )
+  user_input <- list("How does pH affect coral?")
+  stream <- proxy$stream_async(
+    !!!user_input,
+    stream = "content",
+    controller = "ctrl"
+  )
+
+  expect_identical(
+    tempest:::tempest_agent_completion_id(stream),
+    "completion-splice"
+  )
+  expect_identical(captured$messages, user_input)
+  expect_identical(captured$stream, "content")
+  expect_identical(captured$controller, "ctrl")
+})

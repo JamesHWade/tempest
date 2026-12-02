@@ -932,7 +932,7 @@ test_that("provider timeout reaches the callr worker", {
     session$close()
   }
 
-  observe_worker_timeout(NULL, NULL, 120)
+  observe_worker_timeout(NULL, NULL, 300)
   observe_worker_timeout(45, NULL, 45)
   observe_worker_timeout(NULL, 18, 18)
 })

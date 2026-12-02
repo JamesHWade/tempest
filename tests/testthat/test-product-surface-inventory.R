@@ -46,7 +46,7 @@ test_that("typed evidence storage has no legacy input path", {
   )
   expect_match(
     exact_resource_body,
-    "identical(S7::S7_class(x), TempestResource)",
+    "tempest_is_exact_s7_class(x, TempestResource)",
     fixed = TRUE
   )
   expect_no_match(upsert_body, "tempest_source")

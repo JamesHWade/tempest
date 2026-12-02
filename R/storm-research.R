@@ -194,10 +194,29 @@ tempest_decompose_query <- function(
   stage_result$output
 }
 
+tempest_source_captured_text <- function(source) {
+  for (candidate in list(
+    source$content_text,
+    source$snippet,
+    source$context_text
+  )) {
+    if (
+      is.character(candidate) &&
+        length(candidate) == 1L &&
+        !is.na(candidate) &&
+        nzchar(trimws(candidate))
+    ) {
+      return(candidate)
+    }
+  }
+  NULL
+}
+
 tempest_answer_source_context <- function(
   answer_text,
   store,
-  source_ids = NULL
+  source_ids = NULL,
+  require_evidence_spans = FALSE
 ) {
   sources <- store$list_retrieved_sources()
   if (length(sources) == 0 || is.null(answer_text) || !nzchar(answer_text)) {
@@ -207,12 +226,19 @@ tempest_answer_source_context <- function(
   cited <- purrr::keep(sources, function(source) {
     source_id <- source$id %||% ""
     url <- source$url %||% ""
-    source_id %in%
+    matched <- source_id %in%
       source_ids ||
       (!is.na(source_id) &&
         nzchar(source_id) &&
         grepl(source_id, answer_text, fixed = TRUE)) ||
       (!is.na(url) && nzchar(url) && grepl(url, answer_text, fixed = TRUE))
+    if (!matched) {
+      return(FALSE)
+    }
+    if (isTRUE(require_evidence_spans)) {
+      return(!is.null(tempest_source_captured_text(source)))
+    }
+    TRUE
   })
   if (length(cited) == 0) {
     return("")
@@ -238,22 +264,7 @@ tempest_answer_source_context <- function(
     if (is.na(url)) {
       url <- ""
     }
-    captured_text <- NULL
-    for (candidate in list(
-      source$content_text,
-      source$snippet,
-      source$context_text
-    )) {
-      if (
-        is.character(candidate) &&
-          length(candidate) == 1L &&
-          !is.na(candidate) &&
-          nzchar(trimws(candidate))
-      ) {
-        captured_text <- candidate
-        break
-      }
-    }
+    captured_text <- tempest_source_captured_text(source)
     excerpt <- if (is.null(captured_text) || remaining_chars <= 0L) {
       ""
     } else {
@@ -269,7 +280,11 @@ tempest_answer_source_context <- function(
       url
     )
     if (!nzchar(excerpt)) {
-      return(metadata)
+      return(paste0(
+        metadata,
+        "\nCaptured source excerpt: none captured (cannot supply a verbatim ",
+        "quote; do not extract claims from this source)."
+      ))
     }
     paste0(
       metadata,
@@ -315,11 +330,17 @@ tempest_claim_extraction_citation_mode <- function(
   "tempest_inline"
 }
 
-tempest_claim_extraction_inputs <- function(answer_text, store, source_ids) {
+tempest_claim_extraction_inputs <- function(
+  answer_text,
+  store,
+  source_ids,
+  require_evidence_spans = FALSE
+) {
   source_context <- tempest_answer_source_context(
     answer_text,
     store,
-    source_ids = source_ids
+    source_ids = source_ids,
+    require_evidence_spans = require_evidence_spans
   )
   list(
     answer_text = answer_text,
@@ -507,6 +528,7 @@ tempest_prepare_fact_extraction_stage <- function(
   delegation_id = NA_character_,
   tool_call_id = NA_character_,
   commit_if = NULL,
+  require_evidence_spans = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   record_stage_callback <- record_stage %||% tempest_stage_record_discard
@@ -528,17 +550,29 @@ tempest_prepare_fact_extraction_stage <- function(
   source_ids <- unique(source_ids[!is.na(source_ids) & nzchar(source_ids)])
   list(
     module = binding$module,
-    inputs = tempest_claim_extraction_inputs(answer_text, store, source_ids),
-    context = list(
-      workspace = store,
-      known_source_ids = vapply(
-        store$list_retrieved_sources(),
-        `[[`,
-        character(1),
-        "id"
+    inputs = tempest_claim_extraction_inputs(
+      answer_text,
+      store,
+      source_ids,
+      require_evidence_spans = require_evidence_spans
+    ),
+    context = c(
+      list(
+        workspace = store,
+        known_source_ids = vapply(
+          store$list_retrieved_sources(),
+          `[[`,
+          character(1),
+          "id"
+        ),
+        claim_context = binding$claim_context,
+        deputy_execution = binding$deputy_execution
       ),
-      claim_context = binding$claim_context,
-      deputy_execution = binding$deputy_execution
+      if (isTRUE(require_evidence_spans)) {
+        list(require_evidence_spans = TRUE)
+      } else {
+        list()
+      }
     ),
     output_reference = function(output, running_record, context) {
       tempest_stage_output_reference(
@@ -567,6 +601,94 @@ tempest_prepare_fact_extraction_stage <- function(
   )
 }
 
+tempest_claim_extraction_validation_reason <- function(error) {
+  current <- error
+  depth <- 0L
+  last_msg <- NULL
+  while (!is.null(current) && depth < 6L) {
+    msg <- trimws(conditionMessage(current))
+    if (nzchar(msg)) {
+      last_msg <- msg
+      if (
+        !identical(msg, "Primary stage output failed validation.") &&
+          !grepl("^Primary stage output failed validation\\.", msg)
+      ) {
+        return(msg)
+      }
+    }
+    current <- current$parent %||% NULL
+    depth <- depth + 1L
+  }
+  last_msg %||% "Structured claim extraction output failed validation."
+}
+
+tempest_claim_extraction_retry_inputs <- function(inputs, error = NULL) {
+  reason <- if (!is.null(error)) {
+    paste0(
+      " Exact validation error: ",
+      tempest_claim_extraction_validation_reason(error)
+    )
+  } else {
+    ""
+  }
+  note <- paste0(
+    "Retry instruction: the previous extraction failed validation.",
+    reason,
+    " Extract 3 to 5 key findings. Copy every source_id strictly ",
+    "character-for-character from the Source ID lines below (do not drop or ",
+    "alter characters and do not repeat identical source records). For every ",
+    "cited source on every claim, copy a short, simple, plain-text verbatim ",
+    "phrase (10 to 25 words, avoiding formulas, subscripts, tables, links, or ",
+    "line breaks) directly from that source's captured excerpt below. Omit ",
+    "any source (or omit the claim entirely) if you cannot copy an exact ",
+    "verbatim phrase from its captured excerpt."
+  )
+  inputs$source_context <- paste(
+    note,
+    inputs$source_context %||% "",
+    sep = "\n\n"
+  )
+  inputs
+}
+
+tempest_clone_chat_if_supported <- function(chat) {
+  if (!is.null(chat) && is.function(chat$clone)) {
+    tryCatch(chat$clone(), error = function(e) chat)
+  } else {
+    chat
+  }
+}
+
+tempest_claim_extraction_attempt_recorder <- function(
+  prepared_record_stage,
+  buffer_until_commit = FALSE
+) {
+  buffer <- list()
+  list(
+    record_stage = function(record, output = NULL) {
+      if (!is.null(output)) {
+        for (pending in buffer) {
+          prepared_record_stage(pending)
+        }
+        buffer <<- list()
+        return(prepared_record_stage(record, output))
+      }
+      if (isTRUE(buffer_until_commit)) {
+        buffer[[length(buffer) + 1L]] <<- record
+        return(invisible(record))
+      }
+      prepared_record_stage(record)
+    },
+    flush_failure = function() {
+      for (pending in buffer) {
+        prepared_record_stage(pending)
+      }
+      buffer <<- list()
+      invisible(NULL)
+    }
+  )
+}
+
 tempest_extract_facts_from_answer <- function(
   chat,
   answer_text,
@@ -583,6 +705,7 @@ tempest_extract_facts_from_answer <- function(
   parent_run_id = NA_character_,
   delegation_id = NA_character_,
   tool_call_id = NA_character_,
+  require_evidence_spans = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   prepared <- tempest_prepare_fact_extraction_stage(
@@ -600,16 +723,54 @@ tempest_extract_facts_from_answer <- function(
     parent_run_id = parent_run_id,
     delegation_id = delegation_id,
     tool_call_id = tool_call_id,
+    require_evidence_spans = require_evidence_spans,
     record_stage = record_stage
   )
-  stage_result <- tempest_execute_stage(
-    prepared$module,
-    chat,
-    inputs = prepared$inputs,
-    context = prepared$context,
-    output_reference = prepared$output_reference,
-    record_stage = prepared$record_stage
-  )
+  retry_chat <- tempest_clone_chat_if_supported(chat)
+  attempt_inputs <- prepared$inputs
+  max_attempts <- 3L
+  stage_result <- NULL
+  for (attempt in seq_len(max_attempts)) {
+    attempt_chat <- if (attempt == 1L) {
+      chat
+    } else {
+      tempest_clone_chat_if_supported(retry_chat)
+    }
+    tracker <- tempest_claim_extraction_attempt_recorder(
+      prepared$record_stage,
+      buffer_until_commit = attempt < max_attempts
+    )
+    outcome <- tryCatch(
+      list(
+        ok = TRUE,
+        value = tempest_execute_stage(
+          prepared$module,
+          attempt_chat,
+          inputs = attempt_inputs,
+          context = prepared$context,
+          output_reference = prepared$output_reference,
+          record_stage = tracker$record_stage
+        )
+      ),
+      error = function(error) {
+        list(ok = FALSE, error = error)
+      }
+    )
+    if (isTRUE(outcome$ok)) {
+      stage_result <- outcome$value
+      break
+    }
+    retryable <- attempt < max_attempts &&
+      inherits(outcome$error, "tempest_stage_output_validation_error")
+    if (!retryable) {
+      tracker$flush_failure()
+      stop(outcome$error)
+    }
+    attempt_inputs <- tempest_claim_extraction_retry_inputs(
+      prepared$inputs,
+      outcome$error
+    )
+  }
   invisible(stage_result)
 }
 
@@ -630,6 +791,7 @@ tempest_extract_facts_from_answer_async <- function(
   delegation_id = NA_character_,
   tool_call_id = NA_character_,
   commit_if = function() TRUE,
+  require_evidence_spans = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   tempest_require("promises", "Async fact extraction requires promises.")
@@ -649,17 +811,47 @@ tempest_extract_facts_from_answer_async <- function(
     delegation_id = delegation_id,
     tool_call_id = tool_call_id,
     commit_if = commit_if,
+    require_evidence_spans = require_evidence_spans,
     record_stage = record_stage
   )
-  request <- tempest_execute_stage_async(
-    prepared$module,
-    chat,
-    inputs = prepared$inputs,
-    context = prepared$context,
-    output_reference = prepared$output_reference,
-    is_current = commit_if,
-    record_stage = prepared$record_stage
-  )
+  retry_chat <- tempest_clone_chat_if_supported(chat)
+  max_attempts <- if (isTRUE(require_evidence_spans)) 3L else 1L
+  run_attempt <- function(attempt, attempt_inputs) {
+    attempt_chat <- if (attempt == 1L) {
+      chat
+    } else {
+      tempest_clone_chat_if_supported(retry_chat)
+    }
+    tracker <- tempest_claim_extraction_attempt_recorder(
+      prepared$record_stage,
+      buffer_until_commit = attempt < max_attempts
+    )
+    promises::catch(
+      tempest_execute_stage_async(
+        prepared$module,
+        attempt_chat,
+        inputs = attempt_inputs,
+        context = prepared$context,
+        output_reference = prepared$output_reference,
+        is_current = commit_if,
+        record_stage = tracker$record_stage
+      ),
+      function(error) {
+        retryable <- attempt < max_attempts &&
+          inherits(error, "tempest_stage_output_validation_error") &&
+          tempest_async_is_current(commit_if)
+        if (!retryable) {
+          tracker$flush_failure()
+          stop(error)
+        }
+        run_attempt(
+          attempt + 1L,
+          tempest_claim_extraction_retry_inputs(prepared$inputs, error)
+        )
+      }
+    )
+  }
+  request <- run_attempt(1L, prepared$inputs)
   promises::then(request, function(stage_result) invisible(stage_result))
 }
 

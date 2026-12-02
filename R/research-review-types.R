@@ -626,7 +626,7 @@ tempest_claim_review <- function(record) {
 }
 
 tempest_claim_review_record <- function(x) {
-  if (!identical(S7::S7_class(x), TempestClaimReview)) {
+  if (!tempest_is_exact_s7_class(x, TempestClaimReview)) {
     tempest_claim_review_abort(
       "{.arg x} must be an exact TempestClaimReview value."
     )

@@ -689,6 +689,8 @@ tempest_researcher_progress_summary <- function(state) {
     if (is.null(stage_label)) {
       if (identical(active_stage, "setup")) {
         "Preparing research"
+      } else if (n_done > 0L) {
+        "Continuing research\u2026"
       } else {
         "Starting research worker\u2026"
       }
@@ -717,7 +719,12 @@ tempest_researcher_progress_summary <- function(state) {
     }
   }
 
-  detail <- latest_message %||% tempest_researcher_stage_detail(active_stage)
+  detail <- latest_message %||%
+    if (is.na(active_stage) && n_done > 0L) {
+      "Advancing to the next research stage."
+    } else {
+      tempest_researcher_stage_detail(active_stage)
+    }
 
   list(
     status = status,

@@ -545,7 +545,8 @@ tempest_stage_execution_contract_preflight <- function(
       "attempt_id",
       "now",
       "stage_records",
-      "deputy_execution"
+      "deputy_execution",
+      "require_evidence_spans"
     ),
     names(context) %||% character()
   )

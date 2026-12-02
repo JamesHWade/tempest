@@ -186,6 +186,17 @@ test_that("researcher progress renders immediate, stage-based, and terminal stat
   expect_match(mid_html, "is-done", fixed = TRUE)
   expect_match(mid_html, "is-active", fixed = TRUE)
 
+  between_html <- as.character(tempest:::tempest_researcher_progress_ui(list(
+    status = "running",
+    kind = "research",
+    progress = list(
+      list(event_type = "stage", stage = "perspectives", status = "succeeded"),
+      list(event_type = "stage", stage = "research", status = "succeeded")
+    )
+  )))
+  expect_match(between_html, "Continuing research", fixed = TRUE)
+  expect_no_match(between_html, "Starting research worker", fixed = TRUE)
+
   enrich_html <- as.character(tempest:::tempest_researcher_progress_ui(list(
     status = "running",
     kind = "research",

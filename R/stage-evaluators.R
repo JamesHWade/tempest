@@ -290,7 +290,11 @@ tempest_stage_known_source_ids <- function(context) {
   vapply(resources, \(resource) resource@resource_id, character(1))
 }
 
-tempest_stage_fact_sources <- function(value, workspace) {
+tempest_stage_fact_sources <- function(
+  value,
+  workspace,
+  require_evidence_spans = FALSE
+) {
   value <- tempest_stage_plain_record(value, "facts")
   sources <- value$sources
   if (
@@ -358,6 +362,11 @@ tempest_stage_fact_sources <- function(value, workspace) {
       } else {
         NULL
       }
+      if (is.null(quote) && isTRUE(require_evidence_spans)) {
+        tempest_stage_output_abort(
+          "Claim quote is required for every cited source ({.val {source_id}})."
+        )
+      }
       if (!is.null(quote)) {
         captured_text <- c(
           resource$content_text %||% NA_character_,
@@ -375,16 +384,13 @@ tempest_stage_fact_sources <- function(value, workspace) {
             )
           )
         }
-        matched <- any(vapply(
-          captured_text,
-          \(text) grepl(quote, text, fixed = TRUE),
-          logical(1)
-        ))
-        if (!matched) {
+        matched_quote <- tempest_stage_match_quote(quote, captured_text)
+        if (is.null(matched_quote)) {
           tempest_stage_output_abort(
             "Claim quote is not an exact substring of source {.val {source_id}}."
           )
         }
+        quote <- matched_quote
       }
       list(source_id = source_id, url = url, quote = quote)
     }
@@ -406,6 +412,65 @@ tempest_stage_fact_sources <- function(value, workspace) {
     )
   }
   sources
+}
+
+tempest_stage_match_quote <- function(quote, captured_text) {
+  for (text in captured_text) {
+    if (grepl(quote, text, fixed = TRUE)) {
+      return(quote)
+    }
+  }
+  tokens <- unlist(
+    stringi::stri_split_regex(trimws(quote), "[\\s\\p{Zs}]+"),
+    use.names = FALSE
+  )
+  tokens <- tokens[nzchar(tokens)]
+  if (length(tokens) == 0L) {
+    return(NULL)
+  }
+  dash_class <- "-\u2212\u2013\u2014"
+  squote_class <- "'\u2018\u2019"
+  dquote_class <- "\"\u201C\u201D"
+  escaped <- vapply(
+    tokens,
+    function(tok) {
+      pat <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", tok)
+      pat <- stringi::stri_replace_all_regex(
+        pat,
+        paste0("[", dash_class, "]"),
+        paste0("[", dash_class, "]")
+      )
+      pat <- stringi::stri_replace_all_regex(
+        pat,
+        paste0("[", squote_class, "]"),
+        paste0("[", squote_class, "]")
+      )
+      pat <- stringi::stri_replace_all_regex(
+        pat,
+        paste0("[", dquote_class, "]"),
+        paste0("[", dquote_class, "]")
+      )
+      paste0("[*_]{0,2}", pat, "[*_]{0,2}")
+    },
+    character(1)
+  )
+  pattern <- paste(escaped, collapse = "[\\s\\p{Zs}]+")
+  for (text in captured_text) {
+    hit <- tryCatch(
+      stringi::stri_extract_first_regex(text, pattern),
+      error = function(e) NA_character_
+    )
+    if (
+      is.character(hit) &&
+        length(hit) == 1L &&
+        !is.na(hit) &&
+        nzchar(hit) &&
+        grepl(hit, text, fixed = TRUE)
+    ) {
+      return(hit)
+    }
+  }
+  NULL
 }
 
 tempest_stage_claim_context_trace_validate <- function(
@@ -544,7 +609,11 @@ tempest_stage_evaluate_claims <- function(output, context) {
       )
     }
     claim_text <- tempest_stage_scalar_character(fact$claim, "facts$claim")
-    sources <- tempest_stage_fact_sources(fact, workspace)
+    sources <- tempest_stage_fact_sources(
+      fact,
+      workspace,
+      require_evidence_spans = isTRUE(context$require_evidence_spans)
+    )
     source_ids <- unique(vapply(
       sources,
       `[[`,
