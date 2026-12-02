@@ -697,8 +697,8 @@ storm_run_with_progress <- function(
   progress_run_id = NULL,
   progress_collector = storm_worker_progress_collector,
   tempest_run_factory = storm_worker_tempest_run,
-  otel_enabled = FALSE,
-  provider_timeout_s = NULL
+  provider_timeout_s = NULL,
+  otel_enabled = FALSE
 ) {
   if (
     is.numeric(provider_timeout_s) &&

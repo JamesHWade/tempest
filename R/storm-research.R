@@ -815,6 +815,7 @@ tempest_extract_facts_from_answer_async <- function(
     record_stage = record_stage
   )
   retry_chat <- tempest_clone_chat_if_supported(chat)
+  max_attempts <- if (isTRUE(require_evidence_spans)) 3L else 1L
   run_attempt <- function(attempt, attempt_inputs) {
     attempt_chat <- if (attempt == 1L) {
       chat
@@ -823,7 +824,7 @@ tempest_extract_facts_from_answer_async <- function(
     }
     tracker <- tempest_claim_extraction_attempt_recorder(
       prepared$record_stage,
-      buffer_until_commit = attempt < 3L
+      buffer_until_commit = attempt < max_attempts
     )
     promises::catch(
       tempest_execute_stage_async(
@@ -836,7 +837,7 @@ tempest_extract_facts_from_answer_async <- function(
         record_stage = tracker$record_stage
       ),
       function(error) {
-        retryable <- attempt < 3L &&
+        retryable <- attempt < max_attempts &&
           inherits(error, "tempest_stage_output_validation_error") &&
           tempest_async_is_current(commit_if)
         if (!retryable) {
