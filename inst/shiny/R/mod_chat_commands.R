@@ -100,11 +100,17 @@ chat_runtime_counts <- function(ses) {
     },
     error = function(e) FALSE
   )
+  usage <- tryCatch(
+    tempest:::tempest_session_usage(ses),
+    error = function(e) list(requests = 0L, total_tokens = 0)
+  )
   list(
     experts = length(ses$experts %||% list()),
     sources = length(sources),
     facts = length(claims),
-    report = isTRUE(report)
+    report = isTRUE(report),
+    requests = as.integer(usage$requests %||% 0L),
+    total_tokens = as.numeric(usage$total_tokens %||% 0)
   )
 }
 
@@ -142,6 +148,34 @@ chat_runtime_footer_ui <- function(
         "Report ready"
       ),
       "Report status: Report ready"
+    )
+  }
+
+  usage_badge <- if (counts$requests > 0L) {
+    usage_label <- sprintf(
+      "%d %s · %s tok",
+      counts$requests,
+      if (counts$requests == 1L) "req" else "reqs",
+      format(round(counts$total_tokens), big.mark = ",", trim = TRUE)
+    )
+    chat_footer_tooltip(
+      shiny::span(
+        class = "badge rounded-pill bg-body-tertiary text-body-secondary border text-nowrap",
+        title = paste("Usage:", usage_label),
+        `aria-label` = paste("Usage:", usage_label),
+        usage_label
+      ),
+      paste("Model usage:", usage_label)
+    )
+  }
+
+  wrap_up_button <- if (identical(chat_status, "streaming")) {
+    shiny::actionButton(
+      ns("wrap_up"),
+      "Wrap up",
+      icon = shiny::icon("flag-checkered"),
+      class = "btn-outline-warning btn-sm text-nowrap",
+      title = "Stop gathering evidence and answer with what is already collected"
     )
   }
 
@@ -197,10 +231,12 @@ chat_runtime_footer_ui <- function(
         ),
         paste("Facts:", counts$facts)
       ),
-      report_status
+      report_status,
+      usage_badge
     ),
     shiny::div(
       class = "tempest-chat-footer-actions d-flex align-items-center gap-2",
+      wrap_up_button,
       bslib::toolbar(
         align = "left",
         width = "auto",
@@ -261,7 +297,7 @@ chat_command_message <- function(command, ses = NULL, config = NULL) {
     paste0(
       "Unknown command `/",
       command,
-      "`.\n\nTry `/experts`, `/sources`, `/facts`, `/report`, `/system`, or `/tools`."
+      "`.\n\nTry `/experts`, `/sources`, `/facts`, `/compact`, `/report`, `/system`, or `/tools`."
     )
   )
 }
@@ -413,7 +449,7 @@ chat_command_tools <- function(ses, config = NULL) {
     "",
     paste0("- Search provider: `", provider, "`."),
     "- Expert research executes through Deputy-owned session adapters.",
-    "- Commands: `/new`, `/experts`, `/sources`, `/facts`, `/report`, `/system`, `/tools`.",
+    "- Commands: `/new`, `/experts`, `/sources`, `/facts`, `/compact`, `/report`, `/system`, `/tools`.",
     sep = "\n"
   )
 }

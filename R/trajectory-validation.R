@@ -486,8 +486,12 @@ tempest_trajectory_validate_agent <- function(
       "Trajectory agent completion_disposition is invalid."
     )
   }
-  terminal <- identical(agent$completion_disposition, "terminal")
-  if (xor(terminal, !identical(agent$status, "complete"))) {
+  if (
+    !tempest_deputy_status_disposition_valid(
+      agent$status,
+      agent$completion_disposition
+    )
+  ) {
     tempest_trajectory_review_abort(
       "Trajectory agent status and completion_disposition are inconsistent."
     )
@@ -1320,8 +1324,7 @@ tempest_trajectory_validate_join_graph <- function(review) {
     }
     lineage <- c("parent_run_id", "delegation_id", "tool_call_id")
     valid_binding <- length(agents) == 1L &&
-      identical(agent$status, "complete") &&
-      identical(agent$completion_disposition, "issued") &&
+      tempest_deputy_trace_answered(agent) &&
       identical(agent$deputy_session_id, binding$session_id) &&
       identical(expected_expert, binding$expert_id) &&
       (is.null(binding$correlation_id) ||

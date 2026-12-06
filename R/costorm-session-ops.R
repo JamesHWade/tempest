@@ -693,10 +693,7 @@ tempest_session_settle_agent_completion <- function(session, completion) {
     expected
   )
   trace <- matched$trace
-  if (
-    !identical(trace$status, "complete") ||
-      !identical(trace$completion_disposition, "issued")
-  ) {
+  if (!tempest_deputy_trace_answered(trace)) {
     tempest_agent_completion_record_abort()
   }
 
@@ -740,11 +737,12 @@ tempest_session_settle_agent_terminal <- function(session, terminal) {
   )
   trace <- matched$trace
   disposition_valid <- rlang::is_string(terminal$disposition) &&
+    !identical(terminal$disposition, "issued") &&
     identical(trace$completion_disposition %||% NULL, terminal$disposition) &&
-    ((!identical(trace$status %||% NULL, "complete") &&
-      identical(terminal$disposition, "terminal")) ||
-      (identical(trace$status %||% NULL, "complete") &&
-        identical(terminal$disposition, "discarded")))
+    tempest_deputy_status_disposition_valid(
+      trace$status %||% NULL,
+      terminal$disposition
+    )
   id_available <- tryCatch(
     {
       tempest_agent_completion_assert_id(
@@ -971,4 +969,145 @@ tempest_session_set_report_value <- function(session, report_md) {
   private <- tempest_session_private(session)
   private$report_md_value <- report_md
   invisible(session)
+}
+
+tempest_session_request_wrap_up <- function(session, reason = NULL) {
+  if (!inherits(session, "TempestSession")) {
+    tempest_costorm_session_abort(
+      "{.arg session} must be a TempestSession."
+    )
+  }
+  moderator <- tempest_session_chat(session, "moderator")
+  wrapped <- if (
+    !is.null(moderator) && is.function(moderator$request_wrap_up)
+  ) {
+    tryCatch(
+      isTRUE(moderator$request_wrap_up(reason = reason)),
+      error = function(error) FALSE
+    )
+  } else {
+    FALSE
+  }
+  if (!wrapped) {
+    manager <- tryCatch(
+      tempest_session_expert_manager(session),
+      error = function(error) NULL
+    )
+    if (!is.null(manager) && is.function(manager$request_wrap_up)) {
+      wrapped <- tryCatch(
+        isTRUE(manager$request_wrap_up(reason = reason)),
+        error = function(error) FALSE
+      )
+    }
+  }
+  invisible(wrapped)
+}
+
+tempest_session_microcompact <- function(session, keep_last = 4L) {
+  if (!inherits(session, "TempestSession")) {
+    tempest_costorm_session_abort(
+      "{.arg session} must be a TempestSession."
+    )
+  }
+  tempest_session_assert_mutable(session, "microcompact conversation context")
+  moderator <- tempest_session_chat(session, "moderator")
+  cleared_moderator <- if (
+    !is.null(moderator) && is.function(moderator$microcompact)
+  ) {
+    res <- moderator$microcompact(keep_last = keep_last)
+    as.integer(res$cleared %||% 0L)
+  } else {
+    0L
+  }
+  manager <- tryCatch(
+    tempest_session_expert_manager(session),
+    error = function(error) NULL
+  )
+  cleared_experts <- if (
+    !is.null(manager) && is.function(manager$microcompact)
+  ) {
+    res <- manager$microcompact(keep_last = keep_last)
+    as.integer(res$cleared %||% 0L)
+  } else {
+    0L
+  }
+  list(
+    cleared = cleared_moderator + cleared_experts,
+    moderator_cleared = cleared_moderator,
+    expert_cleared = cleared_experts
+  )
+}
+
+tempest_session_clear_tool_results <- function(session) {
+  if (!inherits(session, "TempestSession")) {
+    return(invisible(NULL))
+  }
+  moderator <- tryCatch(
+    tempest_session_chat(session, "moderator"),
+    error = function(error) NULL
+  )
+  if (!is.null(moderator) && is.function(moderator$clear_tool_results)) {
+    try(moderator$clear_tool_results(), silent = TRUE)
+  }
+  manager <- tryCatch(
+    tempest_session_expert_manager(session),
+    error = function(error) NULL
+  )
+  if (!is.null(manager) && is.function(manager$clear_tool_results)) {
+    try(manager$clear_tool_results(), silent = TRUE)
+  }
+  invisible(NULL)
+}
+
+tempest_session_usage <- function(session) {
+  empty <- list(
+    requests = 0L,
+    tool_calls = 0L,
+    input_tokens = 0,
+    output_tokens = 0,
+    cached_tokens = 0,
+    total_tokens = 0,
+    known_cost_usd = 0
+  )
+  if (!inherits(session, "TempestSession")) {
+    return(empty)
+  }
+  chats <- list()
+  moderator <- tryCatch(
+    tempest_session_chat(session, "moderator"),
+    error = function(error) NULL
+  )
+  if (!is.null(moderator)) {
+    chats[[length(chats) + 1L]] <- moderator
+  }
+  manager <- tryCatch(
+    tempest_session_expert_manager(session),
+    error = function(error) NULL
+  )
+  if (!is.null(manager)) {
+    chats <- c(chats, tempest_deputy_expert_session_chats(manager))
+  }
+  for (chat in chats) {
+    usage <- if (is.function(chat$usage)) {
+      tryCatch(chat$usage(), error = function(error) NULL)
+    } else {
+      NULL
+    }
+    if (is.null(usage)) {
+      next
+    }
+    empty$requests <- empty$requests + as.integer(usage$requests %||% 0L)
+    empty$tool_calls <- empty$tool_calls + as.integer(usage$tool_calls %||% 0L)
+    empty$input_tokens <- empty$input_tokens +
+      as.numeric(usage$input_tokens %||% 0)
+    empty$output_tokens <- empty$output_tokens +
+      as.numeric(usage$output_tokens %||% 0)
+    empty$cached_tokens <- empty$cached_tokens +
+      as.numeric(usage$cached_tokens %||% 0)
+    empty$total_tokens <- empty$total_tokens +
+      as.numeric(usage$total_tokens %||% 0)
+    empty$known_cost_usd <- empty$known_cost_usd +
+      as.numeric(usage$known_cost_usd %||% 0)
+  }
+  empty
 }

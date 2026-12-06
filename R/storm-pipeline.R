@@ -551,7 +551,7 @@ tempest_storm_process_expert_answer <- function(
     completion$deputy_execution,
     expert_id
   )
-  if (!identical(trace$status, "complete")) {
+  if (!tempest_deputy_trace_answered(trace)) {
     tempest_stage_governance_abort(
       "A STORM expert answer requires a completed Deputy run."
     )
@@ -964,6 +964,14 @@ tempest_storm_stage_research <- function(ctx) {
     }
 
     expert_chats <- tempest_storm_build_expert_chats(ctx)
+    on.exit(
+      for (chat in expert_chats) {
+        if (is.function(chat$clear_tool_results)) {
+          try(chat$clear_tool_results(), silent = TRUE)
+        }
+      },
+      add = TRUE
+    )
     record_stage <- tempest_storm_stage_recorder(ctx)
 
     for (i in seq_along(ctx$perspectives)) {

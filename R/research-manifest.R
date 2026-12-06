@@ -809,11 +809,10 @@ tempest_research_manifest_traces <- function(value) {
           )
         )
       }
-      valid_status <- if (identical(disposition, "terminal")) {
-        !identical(trace$status %||% NULL, "complete")
-      } else {
-        identical(trace$status %||% NULL, "complete")
-      }
+      valid_status <- tempest_deputy_status_disposition_valid(
+        trace$status %||% NULL,
+        disposition
+      )
       if (!valid_status) {
         tempest_research_manifest_abort(
           paste0(

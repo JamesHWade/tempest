@@ -443,6 +443,11 @@ tempest_shinychat_completion_client <- function(client, on_completion) {
       ))
     }
     class(stream) <- class(generator)
+    attr(stream, "deputy_run_state") <- attr(
+      source,
+      "deputy_run_state",
+      exact = TRUE
+    )
     tempest_agent_completion_tag(stream, completion_id)
   }
   proxy$clone <- function(...) proxy

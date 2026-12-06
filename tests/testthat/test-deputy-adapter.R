@@ -1109,3 +1109,529 @@ test_that("all transports discard stale provider turns", {
     rep("discarded", 3L)
   )
 })
+
+test_that("unified Deputy stop reasons and dispositions cover limits and wrap-up", {
+  statuses <- tempest:::tempest_deputy_terminal_statuses()
+  expect_all_true(
+    c("time_limit", "wrap_up_requested", "tool_loop", "cost_unavailable") %in%
+      statuses
+  )
+  for (status in c(
+    "time_limit",
+    "wrap_up_requested",
+    "tool_loop",
+    "cost_unavailable"
+  )) {
+    expect_identical(tempest:::tempest_deputy_adapter_status(status), status)
+  }
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid(
+      "request_limit",
+      "issued"
+    ),
+    TRUE
+  )
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid("time_limit", "issued"),
+    TRUE
+  )
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid(
+      "wrap_up_requested",
+      "issued"
+    ),
+    TRUE
+  )
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid("cost_limit", "issued"),
+    FALSE
+  )
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid("cost_limit", "terminal"),
+    TRUE
+  )
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid(
+      "cost_unavailable",
+      "terminal"
+    ),
+    TRUE
+  )
+  expect_identical(
+    tempest:::tempest_deputy_status_disposition_valid("interrupted", "issued"),
+    FALSE
+  )
+
+  trace <- tempest:::tempest_agent_completion_trace(list(
+    trace_type = "deputy_run",
+    trace_id = "run-wrapup-1",
+    deputy_run_id = "run-wrapup-1",
+    deputy_session_id = "session-wrapup-1",
+    agent_id = "agent-wrapup-1",
+    status = "time_limit",
+    completion_disposition = "issued",
+    stage = "warmup",
+    role = "expert",
+    expert_id = "expert.a",
+    correlation_id = "corr-wrapup-1"
+  ))
+  expect_identical(trace$status, "time_limit")
+  expect_identical(trace$completion_disposition, "issued")
+  expect_identical(tempest:::tempest_deputy_trace_answered(trace), TRUE)
+})
+
+test_that("adapter sets conversation_id, filters ContentRunInstruction, and preserves stream_result", {
+  skip_if_not_installed("later")
+  skip_if_not_installed("promises")
+  chat <- fake_chat(text = list("Streamed synthesis."))
+  manifest <- tempest_research_manifest(
+    "deputy-adapter-conv-id",
+    mode = "costorm",
+    config = tempest_config()
+  )
+  adapter <- tempest:::tempest_deputy_chat_adapter(
+    chat,
+    manifest,
+    deputy_session_id = "deputy-session-conv-id",
+    stage = "dialogue",
+    role = "moderator"
+  )
+
+  expect_identical(adapter$conversation_id, manifest@research_run_id)
+  expect_identical(
+    tempest:::tempest_deputy_adapter_prompt(list(
+      list(
+        deputy::ContentRunInstruction("Answer with what you have."),
+        ellmer::ContentText("Synthesize the evidence.")
+      )
+    )),
+    "Synthesize the evidence."
+  )
+  turn <- ellmer::AssistantTurn(list(
+    deputy::ContentRunInstruction("Internal instruction"),
+    ellmer::ContentText("Visible answer.")
+  ))
+  expect_identical(
+    tempest:::tempest_agent_completion_response_from_turn(turn),
+    "Visible answer."
+  )
+
+  stream <- adapter$stream_async("Check stream result.")
+  drained <- await_tempest_promise(coro::async(function() {
+    repeat {
+      chunk <- stream()
+      if (promises::is.promising(chunk)) {
+        chunk <- coro::await(chunk)
+      }
+      if (coro::is_exhausted(chunk)) {
+        break
+      }
+    }
+    deputy::stream_result(stream)
+  })())
+  expect_null(drained$error)
+  expect_s7_class(drained$value, deputy::AgentResult)
+  expect_identical(drained$value$response, "Streamed synthesis.")
+})
+
+test_that("wrap-up completions succeed, emit PostModelRequest usage, and hard limits fail", {
+  make_request_chat <- function(wrap_up_on_tool = FALSE, adapter_box = NULL) {
+    base <- fake_chat()
+    state <- new.env(parent = emptyenv())
+    state$request_start_cbs <- list()
+    state$request_end_cbs <- list()
+    state$round <- 0L
+    state$tokens <- data.frame(
+      input = numeric(),
+      output = numeric(),
+      cached_input = numeric(),
+      cost = numeric()
+    )
+    base$on_request_start <- function(cb) {
+      id <- length(state$request_start_cbs) + 1L
+      state$request_start_cbs[[id]] <- cb
+      function() invisible(NULL)
+    }
+    base$on_request_end <- function(cb) {
+      id <- length(state$request_end_cbs) + 1L
+      state$request_end_cbs[[id]] <- cb
+      function() invisible(NULL)
+    }
+    base$get_tokens <- function() state$tokens
+    record_turn_tokens <- function(turn) {
+      state$tokens <- rbind(
+        state$tokens,
+        data.frame(
+          input = turn@tokens[[1L]],
+          output = turn@tokens[[2L]],
+          cached_input = turn@tokens[[3L]],
+          cost = turn@cost
+        )
+      )
+    }
+    base$stream_async <- function(
+      prompt = NULL,
+      stream = c("text", "content"),
+      controller = NULL
+    ) {
+      stream <- match.arg(stream)
+      state$round <- state$round + 1L
+      round <- state$round
+      coro::async_generator(function() {
+        turns <- base$get_turns()
+        if (
+          !is.null(prompt) &&
+            !S7::S7_inherits(prompt, deputy::ContentRunInstruction)
+        ) {
+          turns <- c(
+            turns,
+            list(ellmer::UserTurn(list(ellmer::ContentText(paste(
+              as.character(prompt),
+              collapse = ""
+            )))))
+          )
+          base$set_turns(turns)
+        }
+        for (cb in state$request_start_cbs) {
+          coro::await(cb(turns))
+        }
+        callbacks <- base$.callbacks()
+        if (round == 1L) {
+          tool <- base$get_tools()[["lookup_fact"]]
+          request <- ellmer::ContentToolRequest(
+            id = "call-1",
+            name = "lookup_fact",
+            arguments = list(topic = "batteries"),
+            tool = tool
+          )
+          coro::yield(request)
+          a_turn <- ellmer::AssistantTurn(
+            list(request),
+            tokens = c(input = 100, output = 40, cached_input = 0),
+            cost = 0
+          )
+          record_turn_tokens(a_turn)
+          base$set_turns(c(base$get_turns(), list(a_turn)))
+          for (cb in state$request_end_cbs) {
+            cb(a_turn)
+          }
+          res <- tryCatch(
+            {
+              callbacks$on_tool_request(request)
+              if (isTRUE(wrap_up_on_tool) && !is.null(adapter_box$adapter)) {
+                adapter_box$adapter$request_wrap_up("user_requested")
+              }
+              val <- tool(topic = "batteries")
+              r0 <- ellmer::ContentToolResult(value = val, request = request)
+              callbacks$on_tool_result(r0)
+              r0
+            },
+            error = function(e) {
+              r0 <- ellmer::ContentToolResult(error = e, request = request)
+              callbacks$on_tool_result(r0)
+              r0
+            }
+          )
+          base$set_turns(c(base$get_turns(), list(ellmer::UserTurn(list(res)))))
+          coro::yield(res)
+          if (isTRUE(wrap_up_on_tool)) {
+            for (cb in state$request_start_cbs) {
+              coro::await(cb(base$get_turns()))
+            }
+          }
+          return(coro::exhausted())
+        }
+        txt <- ellmer::ContentText("Wrapped-up synthesis.")
+        a_turn <- ellmer::AssistantTurn(
+          list(txt),
+          tokens = c(input = 120, output = 60, cached_input = 0),
+          cost = 0
+        )
+        record_turn_tokens(a_turn)
+        base$set_turns(c(base$get_turns(), list(a_turn)))
+        for (cb in state$request_end_cbs) {
+          cb(a_turn)
+        }
+        coro::yield(txt)
+        coro::exhausted()
+      })()
+    }
+    base
+  }
+
+  manifest <- tempest_research_manifest(
+    "deputy-adapter-wrapup",
+    mode = "costorm",
+    config = tempest_config()
+  )
+  tool <- ellmer::tool(
+    function(topic) paste("evidence for", topic),
+    "Lookup a fact.",
+    arguments = list(topic = ellmer::type_string()),
+    name = "lookup_fact",
+    annotations = ellmer::tool_annotations(read_only_hint = TRUE)
+  )
+
+  # 1. Limit wrap-up (max_requests = 1, on_exceed = "wrap_up")
+  wrap_chat <- make_request_chat()
+  wrap_chat$register_tool(tool)
+  completions <- list()
+  usage_snapshots <- list()
+  wrap_adapter <- tempest:::tempest_deputy_chat_adapter(
+    wrap_chat,
+    manifest,
+    deputy_session_id = "deputy-session-wrapup-limit",
+    stage = "dialogue",
+    role = "moderator",
+    max_requests = 1L,
+    on_exceed = "wrap_up",
+    on_completion = function(c) completions[[length(completions) + 1L]] <<- c,
+    on_usage = function(u) {
+      usage_snapshots[[length(usage_snapshots) + 1L]] <<- u
+    }
+  )
+
+  answer <- wrap_adapter$chat("Compare batteries.")
+  expect_identical(as.character(answer), "Wrapped-up synthesis.")
+  expect_length(completions, 1L)
+  expect_identical(completions[[1L]]$deputy_execution$status, "request_limit")
+  expect_identical(
+    completions[[1L]]$deputy_execution$completion_disposition,
+    "issued"
+  )
+  expect_identical(
+    tempest:::tempest_deputy_trace_answered(completions[[1L]]$deputy_execution),
+    TRUE
+  )
+  expect_all_true(length(usage_snapshots) >= 1L)
+  live <- tempest:::tempest_deputy_chat_usage(wrap_adapter)
+  expect_identical(live$deputy_session_id, "deputy-session-wrapup-limit")
+  expect_identical(live$stage, "dialogue")
+  expect_identical(live$role, "moderator")
+  expect_all_true(live$requests >= 1L)
+  expect_all_true(live$total_tokens > 0)
+
+  # 2. Host-requested wrap-up ($request_wrap_up)
+  box <- new.env(parent = emptyenv())
+  host_chat <- make_request_chat(wrap_up_on_tool = TRUE, adapter_box = box)
+  host_chat$register_tool(tool)
+  host_completions <- list()
+  host_adapter <- tempest:::tempest_deputy_chat_adapter(
+    host_chat,
+    manifest,
+    deputy_session_id = "deputy-session-wrapup-host",
+    stage = "dialogue",
+    role = "moderator",
+    max_requests = 5L,
+    on_exceed = "wrap_up",
+    on_completion = function(c) {
+      host_completions[[length(host_completions) + 1L]] <<- c
+    }
+  )
+  box$adapter <- host_adapter
+  host_answer <- host_adapter$chat("Gather facts.")
+  expect_identical(as.character(host_answer), "Wrapped-up synthesis.")
+  expect_identical(
+    host_completions[[1L]]$deputy_execution$status,
+    "wrap_up_requested"
+  )
+  expect_identical(
+    host_completions[[1L]]$deputy_execution$completion_disposition,
+    "issued"
+  )
+
+  # 3. Hard limit stop (on_exceed = "stop") still rejects
+  stop_chat <- make_request_chat()
+  stop_chat$register_tool(tool)
+  terminals <- list()
+  stop_adapter <- tempest:::tempest_deputy_chat_adapter(
+    stop_chat,
+    manifest,
+    deputy_session_id = "deputy-session-stop-limit",
+    stage = "dialogue",
+    role = "moderator",
+    max_requests = 1L,
+    on_exceed = "stop",
+    on_terminal = function(t) terminals[[length(terminals) + 1L]] <<- t
+  )
+  err <- tryCatch(stop_adapter$chat("Hit hard limit."), error = identity)
+  expect_s3_class(err, "tempest_deputy_adapter_error")
+  expect_identical(terminals[[1L]]$deputy_execution$status, "request_limit")
+  expect_identical(
+    terminals[[1L]]$deputy_execution$completion_disposition,
+    "terminal"
+  )
+})
+
+test_that("microcompact preserves turn boundaries and offloaded tool results restore", {
+  large_url <- "https://example.org/offloaded-paper"
+  large_text <- paste(rep("evidence payload text", 20L), collapse = " ")
+  offload_tool <- ellmer::tool(
+    function(q) {
+      list(
+        url = large_url,
+        title = "Offloaded Study",
+        content = large_text
+      )
+    },
+    "Search offloaded source.",
+    arguments = list(q = ellmer::type_string()),
+    name = "web_search",
+    annotations = ellmer::tool_annotations(read_only_hint = TRUE)
+  )
+
+  chat <- fake_chat(text = list("Follow-up answer."))
+  state <- new.env(parent = emptyenv())
+  state$round <- 0L
+  base_stream <- chat$stream
+  chat$stream <- function(
+    prompt = NULL,
+    stream = c("text", "content"),
+    controller = NULL
+  ) {
+    state$round <- state$round + 1L
+    if (state$round == 1L) {
+      tool <- chat$get_tools()[["web_search"]]
+      request <- ellmer::ContentToolRequest(
+        id = "offload-call-1",
+        name = "web_search",
+        arguments = list(q = "grid"),
+        tool = tool
+      )
+      callbacks <- chat$.callbacks()
+      step <- 0L
+      return(function() {
+        step <<- step + 1L
+        if (step == 1L) {
+          chat$set_turns(c(
+            chat$get_turns(),
+            list(
+              ellmer::UserTurn(list(ellmer::ContentText(paste(
+                as.character(prompt),
+                collapse = ""
+              )))),
+              ellmer::AssistantTurn(list(request))
+            )
+          ))
+          return(request)
+        }
+        if (step == 2L) {
+          callbacks$on_tool_request(request)
+          val <- tool(q = "grid")
+          res <- ellmer::ContentToolResult(value = val, request = request)
+          callbacks$on_tool_result(res)
+          chat$set_turns(c(
+            chat$get_turns(),
+            list(
+              ellmer::UserTurn(list(res)),
+              ellmer::AssistantTurn(list(ellmer::ContentText(
+                "First offloaded answer."
+              )))
+            )
+          ))
+          return(res)
+        }
+        if (step == 3L) {
+          return(ellmer::ContentText("First offloaded answer."))
+        }
+        coro::exhausted()
+      })
+    }
+    base_stream(prompt = prompt, stream = stream, controller = controller)
+  }
+  base_stream_async <- chat$stream_async
+  chat$stream_async <- function(
+    prompt = NULL,
+    stream = c("text", "content"),
+    controller = NULL
+  ) {
+    stream <- match.arg(stream)
+    if (state$round == 0L) {
+      src <- chat$stream(
+        prompt = prompt,
+        stream = stream,
+        controller = controller
+      )
+      return(coro::async_generator(function() {
+        repeat {
+          chunk <- src()
+          if (coro::is_exhausted(chunk)) {
+            break
+          }
+          coro::yield(chunk)
+        }
+        coro::exhausted()
+      })())
+    }
+    base_stream_async(prompt = prompt, stream = stream, controller = controller)
+  }
+  chat$register_tool(offload_tool)
+
+  manifest <- tempest_research_manifest(
+    "deputy-adapter-offload",
+    mode = "costorm",
+    config = tempest_config()
+  )
+  adapter <- tempest:::tempest_deputy_chat_adapter(
+    chat,
+    manifest,
+    deputy_session_id = "deputy-session-offload",
+    stage = "dialogue",
+    role = "expert",
+    context_policy = deputy::ContextPolicy(
+      max_tokens = NULL,
+      max_tool_result_bytes = 128L
+    )
+  )
+
+  expect_identical(
+    as.character(adapter$chat("First turn.")),
+    "First offloaded answer."
+  )
+  turns <- adapter$get_turns(activity = FALSE, notes = FALSE)
+  tool_user_turn <- Filter(
+    \(t) {
+      inherits(t, "ellmer::UserTurn") &&
+        any(vapply(
+          t@contents,
+          inherits,
+          logical(1),
+          "ellmer::ContentToolResult"
+        ))
+    },
+    turns
+  )[[1L]]
+  offloaded_result <- tool_user_turn@contents[[1L]]
+  expect_type(deputy::tool_result_reference(offloaded_result), "character")
+  restored_result <- adapter$restore_tool_result(offloaded_result)
+  expect_identical(restored_result@value$url, large_url)
+
+  ws <- tempest_research_workspace()
+  restore_stub <- list(
+    restore_tool_result = function(content) {
+      content@value <- ellmer::ContentToolResponseFetch(
+        url = restored_result@value$url,
+        status = NULL,
+        extra = list(
+          title = restored_result@value$title,
+          content = restored_result@value$content
+        )
+      )
+      content
+    }
+  )
+  harvested <- tempest:::tempest_harvest_native_sources_from_turn(
+    tool_user_turn,
+    ws,
+    agent = restore_stub
+  )
+  expect_identical(harvested, tempest_source_id(large_url))
+
+  compacted <- adapter$microcompact(keep_last = 0L)
+  expect_all_true(compacted$cleared >= 1L)
+  expect_identical(
+    as.character(adapter$chat("Second turn.")),
+    "Follow-up answer."
+  )
+  expect_no_error(adapter$clear_tool_results())
+})

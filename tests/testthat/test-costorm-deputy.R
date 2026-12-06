@@ -124,6 +124,13 @@ test_that("moderator delegates through persistent Deputy expert execution", {
                 expert_id = request@arguments$expert_id,
                 question = request@arguments$question
               )
+              if (promises::is.promising(value)) {
+                settled <- await_tempest_promise(value)
+                if (!is.null(settled$error)) {
+                  stop(settled$error)
+                }
+                value <- settled$value
+              }
               state$delegations[[delegation_number]] <- value
               result <- ellmer::ContentToolResult(
                 value = value,
@@ -586,4 +593,107 @@ test_that("Deputy expert restores require the exact current binding wire shape",
   restored <- source_manager$restore_session(binding)
   expect_identical(restored$profile, binding)
   expect_identical(identical(restored$chat, source$chat), FALSE)
+})
+
+test_that("delegate_to_expert returns a promise and resolves evidence", {
+  skip_if_not_installed("later")
+  skip_if_not_installed("promises")
+  expert <- test_expert(name = "Dr. AsyncDelegate")
+  expert_chat <- fake_chat(text = list("Expert evidence answer."))
+  config <- tempest_config(
+    chat_fn = function(role, model, system_prompt, echo) {
+      if (identical(role, "expert")) {
+        return(expert_chat)
+      }
+      fake_chat()
+    }
+  )
+  session <- tempest_session(
+    "Async delegation topic",
+    config = config,
+    experts = list(expert)
+  )
+  source <- tempest_resource(
+    resource_kind = "web",
+    locator = "https://example.org/async-delegate",
+    title = "Async Delegation Source",
+    media_type = "text/plain",
+    content = "Async delegation evidence content."
+  )
+  tempest:::tempest_session_workspace(session)$upsert_retrieved_resource(source)
+
+  moderator <- tempest:::tempest_session_chat(session, "moderator")
+  delegate_tool <- moderator$get_tools()[["delegate_to_expert"]]
+  promised <- delegate_tool(
+    expert_id = expert@expert_id,
+    question = "Summarize async delegation evidence"
+  )
+
+  expect_identical(promises::is.promising(promised), TRUE)
+  settled <- await_tempest_promise(promised)
+  expect_null(settled$error)
+  expect_identical(settled$value$expert, "Dr. AsyncDelegate")
+  expect_match(settled$value$response, "Expert evidence answer.", fixed = TRUE)
+})
+
+test_that("session wrap-up, microcompact, clear_tool_results, and usage delegate to adapters", {
+  expert <- test_expert(name = "Dr. SessionControls")
+  mod_chat <- fake_chat(text = list("ok"))
+  exp_chat <- fake_chat(text = list("ok"))
+  config <- tempest_config(
+    chat_fn = function(role, model, system_prompt, echo) {
+      if (identical(role, "expert")) {
+        return(exp_chat)
+      }
+      mod_chat
+    }
+  )
+  session <- tempest_session(
+    "Session runtime controls",
+    config = config,
+    experts = list(expert)
+  )
+
+  manager <- tempest:::tempest_session_expert_manager(session)
+  manager$get_or_create(expert@expert_id)
+
+  usage <- tempest:::tempest_session_usage(session)
+  expect_named(
+    usage,
+    c(
+      "requests",
+      "tool_calls",
+      "input_tokens",
+      "output_tokens",
+      "cached_tokens",
+      "total_tokens",
+      "known_cost_usd"
+    )
+  )
+  expect_identical(usage$requests, 0L)
+  expect_identical(
+    tempest:::tempest_session_microcompact(session),
+    list(cleared = 0L, moderator_cleared = 0L, expert_cleared = 0L)
+  )
+  expect_identical(tempest:::tempest_session_request_wrap_up(session), FALSE)
+  expect_no_error(tempest:::tempest_session_clear_tool_results(session))
+
+  moderator <- tempest:::tempest_session_chat(session, "moderator")
+  seen <- new.env(parent = emptyenv())
+  seen$wrap_up <- NULL
+  seen$interrupt <- NULL
+  rlang::env_binding_unlock(manager, c("request_wrap_up", "interrupt_active"))
+  manager$request_wrap_up <- function(reason = NULL) {
+    seen$wrap_up <- reason
+    TRUE
+  }
+  manager$interrupt_active <- function(reason = "interrupted") {
+    seen$interrupt <- reason
+    TRUE
+  }
+  rlang::env_binding_lock(manager, c("request_wrap_up", "interrupt_active"))
+  expect_no_error(moderator$request_wrap_up("user_stop"))
+  expect_no_error(moderator$interrupt("user_interrupt"))
+  expect_identical(seen$wrap_up, "user_stop")
+  expect_identical(seen$interrupt, "user_interrupt")
 })

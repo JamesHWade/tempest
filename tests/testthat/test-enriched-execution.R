@@ -172,3 +172,46 @@ test_that("the OpenAI image callback does not call the API without a key", {
     FALSE
   )
 })
+
+test_that("the Deputy executor validates env and libpath configuration", {
+  for (bad_env in list(123, NA_character_, "", c("inherit", "HOME"))) {
+    error <- tryCatch(
+      tempest_r_executor(env = bad_env),
+      error = identity
+    )
+    expect_s3_class(error, "tempest_r_executor_config_error")
+  }
+  for (bad_lib in list(123, character(), NA_character_, "")) {
+    error <- tryCatch(
+      tempest_r_executor(libpath = bad_lib),
+      error = identity
+    )
+    expect_s3_class(error, "tempest_r_executor_config_error")
+  }
+})
+
+test_that("the Deputy executor strips ambient environment variables by default", {
+  withr::local_envvar(
+    TEMPEST_TEST_SECRET = "hidden-value",
+    TEMPEST_TEST_ALLOWED = "visible-value"
+  )
+  code <- paste(
+    "cat(paste(Sys.getenv('TEMPEST_TEST_SECRET'),",
+    "Sys.getenv('TEMPEST_TEST_ALLOWED'), sep = '|'))",
+    sep = "\n"
+  )
+
+  stripped_dir <- withr::local_tempdir()
+  stripped <- tempest_r_executor(timeout = 10)(
+    list(code = code),
+    stripped_dir
+  )
+  expect_identical(trimws(stripped$output), "|")
+
+  allowed_dir <- withr::local_tempdir()
+  allowed <- tempest_r_executor(
+    timeout = 10,
+    env = "TEMPEST_TEST_ALLOWED"
+  )(list(code = code), allowed_dir)
+  expect_identical(trimws(allowed$output), "|visible-value")
+})

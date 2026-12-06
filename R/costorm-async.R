@@ -32,7 +32,8 @@ tempest_session_completion_evidence_binding <- function(session, claim) {
   provider_turn <- tempest_agent_completion_provider_turn(claim$provider_turn)
   source_ids <- tempest_harvest_native_sources_from_turn(
     provider_turn,
-    workspace
+    workspace,
+    agent = tempest_session_chat(session, "moderator")
   )
   source_ids <- tempest_answer_source_ids(
     workspace,
@@ -482,8 +483,7 @@ tempest_session_turn_deputy_execution <- function(
   if (
     !identical(trace$stage, "dialogue") ||
       !identical(trace$role, "moderator") ||
-      !identical(trace$status, "complete") ||
-      !identical(trace$completion_disposition, "issued")
+      !tempest_deputy_trace_answered(trace)
   ) {
     tempest_abort(
       paste0(

@@ -573,3 +573,62 @@ test_that("warmup result validators reject contradictory records", {
   expect_s3_class(count_error, "error")
   expect_match(conditionMessage(count_error), "orientation_count")
 })
+
+test_that("warmup passes a wrap-up time budget and commits wrapped-up completions", {
+  skip_if_not_installed("later")
+  skip_if_not_installed("promises")
+  seen_limits <- list()
+  expert <- test_expert(
+    expert_id = "expert.wrapup",
+    name = "Dr. WrapUp",
+    title = "Expert"
+  )
+  session <- fake_costorm_warmup_session(experts = list(expert))
+  base_request <- session$fake_manager$request_completion_async
+  session$fake_manager$request_completion_async <- function(
+    expert_id,
+    prompt,
+    stage,
+    correlation_id,
+    usage_limits = NULL
+  ) {
+    seen_limits[[length(seen_limits) + 1L]] <<- usage_limits
+    res <- base_request(
+      expert_id = expert_id,
+      prompt = prompt,
+      stage = stage,
+      correlation_id = correlation_id
+    )
+    promises::then(res, function(completion_id) {
+      entry <- get(
+        completion_id,
+        session$fake_manager_state$completions,
+        inherits = FALSE
+      )
+      entry$trace$status <- "time_limit"
+      entry$trace$completion_disposition <- "issued"
+      assign(
+        completion_id,
+        entry,
+        session$fake_manager_state$completions
+      )
+      completion_id
+    })
+  }
+  env_state <- environment(base_request)$state
+  session$fake_manager_state <- env_state
+
+  settled <- await_tempest_promise(tempest_session_warmup_async(
+    session,
+    timeout_s = 10
+  ))
+
+  expect_null(settled$error)
+  expect_s7_class(settled$value, TempestWarmupResult)
+  expect_identical(settled$value@status, "succeeded")
+  expect_identical(settled$value@orientation_count, 1L)
+  expect_length(seen_limits, 1L)
+  expect_s7_class(seen_limits[[1L]], deputy::UsageLimits)
+  expect_identical(seen_limits[[1L]]$on_exceed, "wrap_up")
+  expect_identical(seen_limits[[1L]]$max_seconds, 7.5)
+})

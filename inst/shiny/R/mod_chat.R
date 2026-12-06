@@ -384,6 +384,11 @@ mod_chat_server <- function(
       warmup_run_id <<- warmup_run_id + 1L
       active_session_id <<- active_session_id + 1L
       work_queue$cancel()
+      old_ses <- tryCatch(
+        shiny::isolate(store$peek_costorm_session()),
+        error = function(error) NULL
+      )
+      tempest:::tempest_session_clear_tool_results(old_ses)
     })
 
     # --- shinychat adapter ---------------------------------------------------
@@ -570,6 +575,11 @@ mod_chat_server <- function(
       warmup_run_id <<- warmup_run_id + 1L
       active_session_id <<- active_session_id + 1L
       work_queue$cancel()
+      old_ses <- tryCatch(
+        shiny::isolate(store$peek_costorm_session()),
+        error = function(error) NULL
+      )
+      tempest:::tempest_session_clear_tool_results(old_ses)
       binding <- resolve_program_binding()
       ses <- store$resume_costorm_session(
         path,
@@ -740,6 +750,11 @@ mod_chat_server <- function(
       active_session_id <<- active_session_id + 1L
       work_queue$cancel()
       progress_events(list())
+      old_ses <- tryCatch(
+        shiny::isolate(store$peek_costorm_session()),
+        error = function(error) NULL
+      )
+      tempest:::tempest_session_clear_tool_results(old_ses)
       store$set_costorm_session(NULL)
       chat$reset()
       if (isTRUE(allow_user_experts)) {
@@ -786,6 +801,32 @@ mod_chat_server <- function(
         run_report_generation()
         return(invisible(NULL))
       }
+      if (identical(command, "compact")) {
+        ses <- store$costorm_session()
+        if (is.null(ses)) {
+          append_chat("No session active. Start a session first.")
+          return(invisible(NULL))
+        }
+        if (identical(shiny::isolate(chat$status()), "streaming")) {
+          append_chat(
+            "Wait for the current response to finish (or click **Wrap up**) before compacting tool results."
+          )
+          return(invisible(NULL))
+        }
+        result <- tryCatch(
+          tempest:::tempest_session_microcompact(ses),
+          error = function(error) NULL
+        )
+        if (is.null(result)) {
+          append_chat("Could not compact older tool results right now.")
+        } else {
+          append_chat(sprintf(
+            "Cleared %d old tool result(s) from the model context while preserving full transcript history.",
+            result$cleared
+          ))
+        }
+        return(invisible(NULL))
+      }
       append_chat(chat_command_message(
         command,
         store$costorm_session(),
@@ -819,6 +860,10 @@ mod_chat_server <- function(
         claims = list(
           description = "Summarize collected claims.",
           handler = function() run_chat_command("facts")
+        ),
+        compact = list(
+          description = "Clear old tool results from model context without losing history.",
+          handler = function() run_chat_command("compact")
         ),
         report = list(
           description = "Generate a report from collected evidence.",
@@ -855,6 +900,27 @@ mod_chat_server <- function(
 
     shiny::observeEvent(input$footer_new, {
       run_chat_command("new")
+    })
+
+    shiny::observeEvent(input$wrap_up, {
+      ses <- store$costorm_session()
+      if (is.null(ses)) {
+        return()
+      }
+      wrapped <- tryCatch(
+        tempest:::tempest_session_request_wrap_up(
+          ses,
+          reason = "The researcher asked you to wrap up and answer now."
+        ),
+        error = function(error) FALSE
+      )
+      if (isTRUE(wrapped)) {
+        shiny::showNotification(
+          "Wrapping up current research and drafting answer...",
+          type = "message",
+          duration = 4
+        )
+      }
     })
 
     toggle_workspace_settings <- function() {

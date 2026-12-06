@@ -113,8 +113,8 @@ tempest_deputy_adapter_permission_reference <- function(permissions) {
   )
 }
 
-tempest_deputy_adapter_status <- function(reason) {
-  allowed <- c(
+tempest_deputy_terminal_statuses <- function() {
+  c(
     "abandoned",
     "complete",
     "cost_limit",
@@ -126,10 +126,60 @@ tempest_deputy_adapter_status <- function(reason) {
     "output_token_limit",
     "provider_error",
     "request_limit",
-    "tool_loop",
+    "time_limit",
     "tool_call_limit",
-    "total_token_limit"
+    "tool_loop",
+    "total_token_limit",
+    "wrap_up_requested"
   )
+}
+
+tempest_deputy_wrap_up_statuses <- function() {
+  c(
+    "request_limit",
+    "tool_call_limit",
+    "time_limit",
+    "tool_loop",
+    "wrap_up_requested"
+  )
+}
+
+tempest_deputy_answerable_statuses <- function() {
+  c("complete", tempest_deputy_wrap_up_statuses())
+}
+
+tempest_deputy_status_disposition_valid <- function(status, disposition) {
+  if (
+    !rlang::is_string(status) ||
+      !status %in% tempest_deputy_terminal_statuses() ||
+      !rlang::is_string(disposition) ||
+      !disposition %in% c("issued", "discarded", "terminal")
+  ) {
+    return(FALSE)
+  }
+  if (identical(status, "complete")) {
+    return(disposition %in% c("issued", "discarded"))
+  }
+  if (status %in% tempest_deputy_wrap_up_statuses()) {
+    return(disposition %in% c("issued", "discarded", "terminal"))
+  }
+  identical(disposition, "terminal")
+}
+
+tempest_deputy_trace_answered <- function(trace) {
+  is.list(trace) &&
+    rlang::is_string(trace$status) &&
+    trace$status %in% tempest_deputy_answerable_statuses() &&
+    identical(trace$completion_disposition %||% NULL, "issued")
+}
+
+tempest_deputy_adapter_is_run_instruction <- function(content) {
+  inherits(content, "deputy::ContentRunInstruction") ||
+    inherits(content, "ContentRunInstruction")
+}
+
+tempest_deputy_adapter_status <- function(reason) {
+  allowed <- tempest_deputy_terminal_statuses()
   if (
     !is.character(reason) ||
       length(reason) != 1L ||
@@ -322,7 +372,14 @@ tempest_deputy_adapter_turns <- function(value) {
 
 tempest_deputy_adapter_turn_boundary <- function(state) {
   turns <- tryCatch(
-    state$agent$get_turns(),
+    {
+      get_turns <- state$agent$get_turns
+      if (all(c("activity", "notes") %in% names(formals(get_turns)))) {
+        get_turns(activity = FALSE, notes = FALSE)
+      } else {
+        get_turns()
+      }
+    },
     error = function(error) NULL
   )
   tempest_deputy_adapter_turns(turns)
@@ -412,11 +469,10 @@ tempest_deputy_adapter_settle_trace <- function(
     "completion_disposition",
     c("issued", "discarded", "terminal")
   )
-  status_valid <- if (identical(disposition, "terminal")) {
-    !identical(trace$status, "complete")
-  } else {
-    identical(trace$status, "complete")
-  }
+  status_valid <- tempest_deputy_status_disposition_valid(
+    trace$status,
+    disposition
+  )
   if (!status_valid) {
     tempest_deputy_adapter_error()
   }
@@ -475,7 +531,14 @@ tempest_deputy_adapter_ending_error <- function(ending) {
     details$field <- ending$field
     details$actual <- ending$actual
     details$limit <- ending$limit
-    message <- paste0("Deputy run reached the ", reason, " limit.")
+    details$wrapped_up <- isTRUE(ending$wrapped_up)
+    message <- if (identical(reason, "wrap_up_requested")) {
+      "Deputy run ended after a wrap-up request."
+    } else if (identical(reason, "time_limit")) {
+      "Deputy run reached its time limit."
+    } else {
+      paste0("Deputy run reached the ", reason, " limit.")
+    }
   } else if (S7::S7_inherits(ending, deputy::RunEndingStopped)) {
     reason <- ending$reason
     details$by <- ending$by
@@ -618,7 +681,12 @@ tempest_deputy_adapter_complete <- function(
     completion_id,
     deputy_run_id = deputy_run_id
   )
-  if (!S7::S7_inherits(ending, deputy::RunEndingAnswered)) {
+  wrapped_up_limit <- S7::S7_inherits(ending, deputy::RunEndingLimit) &&
+    isTRUE(ending$wrapped_up)
+  if (
+    !S7::S7_inherits(ending, deputy::RunEndingAnswered) &&
+      !wrapped_up_limit
+  ) {
     return(tempest_deputy_adapter_reject_ending(
       state,
       completion_id,
@@ -629,7 +697,12 @@ tempest_deputy_adapter_complete <- function(
       deputy_run_id = deputy_run_id
     ))
   }
-  if (!identical(trace$status, "complete")) {
+  status_ok <- if (wrapped_up_limit) {
+    trace$status %in% tempest_deputy_wrap_up_statuses()
+  } else {
+    identical(trace$status, "complete")
+  }
+  if (!status_ok) {
     return(tempest_deputy_adapter_terminal_without_completion(
       state,
       completion_id,
@@ -685,8 +758,18 @@ tempest_deputy_adapter_prompt <- function(messages) {
     tempest_deputy_adapter_error()
   }
   if (length(messages) == 1L && inherits(messages[[1L]], "ellmer::Turn")) {
+    turn <- messages[[1L]]
+    contents <- tryCatch(turn@contents, error = function(error) list())
+    contents <- Filter(
+      Negate(tempest_deputy_adapter_is_run_instruction),
+      contents
+    )
+    if (length(contents) == 0L) {
+      return("")
+    }
+    turn@contents <- contents
     return(tempest_agent_completion_text(
-      ellmer::contents_markdown(messages[[1L]])
+      ellmer::contents_markdown(turn)
     ))
   }
   contents <- if (
@@ -697,6 +780,13 @@ tempest_deputy_adapter_prompt <- function(messages) {
     messages[[1L]]
   } else {
     messages
+  }
+  contents <- Filter(
+    Negate(tempest_deputy_adapter_is_run_instruction),
+    contents
+  )
+  if (length(contents) == 0L) {
+    return("")
   }
   contents <- lapply(contents, function(content) {
     if (is.character(content)) {
@@ -775,8 +865,7 @@ tempest_deputy_adapter_finish <- function(state, record, response = NULL) {
     return(tempest_deputy_adapter_fail(state, record))
   }
   response <- result$response %||% response
-  turns_after <- result$turns %||%
-    tempest_deputy_adapter_turn_boundary(state)
+  turns_after <- tempest_deputy_adapter_turn_boundary(state)
   tryCatch(
     tempest_deputy_adapter_complete(
       state,
@@ -870,6 +959,11 @@ tempest_deputy_adapter_async_stream <- function(state, record, source) {
       )
   }
   class(stream) <- class(source)
+  attr(stream, "deputy_run_state") <- attr(
+    source,
+    "deputy_run_state",
+    exact = TRUE
+  )
   attr(stream, "tempest_deputy_completion") <- completion
   tempest_agent_completion_tag(stream, record$completion_id)
 }
@@ -917,7 +1011,12 @@ TempestDeputyChatAdapter <- R6::R6Class(
       invisible(self)
     },
 
-    chat = function(..., echo = "none", run_context = list()) {
+    chat = function(
+      ...,
+      echo = "none",
+      run_context = list(),
+      usage_limits = NULL
+    ) {
       state <- private$tempest_state
       messages <- rlang::list2(...)
       record <- tempest_deputy_adapter_begin(state, messages, run_context)
@@ -931,7 +1030,10 @@ TempestDeputyChatAdapter <- R6::R6Class(
           {
             source <- do.call(
               super$stream,
-              c(messages, list(stream = "content"))
+              c(
+                messages,
+                list(stream = "content", usage_limits = usage_limits)
+              )
             )
             chunks <- character()
             repeat {
@@ -962,7 +1064,8 @@ TempestDeputyChatAdapter <- R6::R6Class(
       ...,
       echo = "none",
       tool_mode = c("concurrent", "sequential"),
-      run_context = list()
+      run_context = list(),
+      usage_limits = NULL
     ) {
       tool_mode <- match.arg(tool_mode)
       messages <- rlang::list2(...)
@@ -973,7 +1076,8 @@ TempestDeputyChatAdapter <- R6::R6Class(
           list(
             tool_mode = tool_mode,
             stream = "content",
-            run_context = run_context
+            run_context = run_context,
+            usage_limits = usage_limits
           )
         )
       )
@@ -1000,7 +1104,8 @@ TempestDeputyChatAdapter <- R6::R6Class(
       ...,
       stream = c("text", "content"),
       controller = NULL,
-      run_context = list()
+      run_context = list(),
+      usage_limits = NULL
     ) {
       stream <- match.arg(stream)
       state <- private$tempest_state
@@ -1012,7 +1117,14 @@ TempestDeputyChatAdapter <- R6::R6Class(
           record$completion_id,
           do.call(
             super$stream,
-            c(messages, list(stream = stream, controller = controller))
+            c(
+              messages,
+              list(
+                stream = stream,
+                controller = controller,
+                usage_limits = usage_limits
+              )
+            )
           )
         ),
         error = function(error) tempest_deputy_adapter_fail(state, record)
@@ -1025,7 +1137,8 @@ TempestDeputyChatAdapter <- R6::R6Class(
       tool_mode = c("concurrent", "sequential"),
       stream = c("text", "content"),
       controller = NULL,
-      run_context = list()
+      run_context = list(),
+      usage_limits = NULL
     ) {
       tool_mode <- match.arg(tool_mode)
       stream <- match.arg(stream)
@@ -1043,7 +1156,8 @@ TempestDeputyChatAdapter <- R6::R6Class(
               list(
                 tool_mode = tool_mode,
                 stream = stream,
-                controller = controller
+                controller = controller,
+                usage_limits = usage_limits
               )
             )
           )
@@ -1055,11 +1169,28 @@ TempestDeputyChatAdapter <- R6::R6Class(
 
     chat_structured = function(...) tempest_deputy_adapter_error(),
     chat_structured_async = function(...) tempest_deputy_adapter_error(),
+    request_wrap_up = function(reason = NULL) {
+      state <- private$tempest_state
+      if (!is.null(state) && is.function(state$on_wrap_up)) {
+        tryCatch(state$on_wrap_up(reason), error = function(error) NULL)
+      }
+      super$request_wrap_up(reason = reason)
+    },
+    interrupt = function(reason = "interrupted") {
+      state <- private$tempest_state
+      if (!is.null(state) && is.function(state$on_interrupt)) {
+        tryCatch(state$on_interrupt(reason), error = function(error) NULL)
+      }
+      super$interrupt(reason = reason)
+    },
     cancel = function(reason = "interrupted") {
       self$interrupt(reason = reason)
     },
     stop = function(reason = "interrupted") {
       self$interrupt(reason = reason)
+    },
+    last_usage = function() {
+      private$tempest_state$latest_usage
     },
     .tempest_deputy_identity = function() private$tempest_state$identity,
     .tempest_deputy_permissions = function() {
@@ -1084,15 +1215,29 @@ tempest_deputy_chat_adapter <- function(
   on_completion = function(completion) invisible(completion),
   on_terminal = function(terminal) invisible(terminal),
   max_requests = 25L,
-  max_tool_calls = 25L
+  max_tool_calls = 25L,
+  max_seconds = NULL,
+  max_cost_usd = NULL,
+  on_exceed = c("wrap_up", "stop", "error"),
+  on_unknown_cost = c("continue", "stop"),
+  context_policy = NULL,
+  on_usage = function(usage) invisible(usage),
+  on_wrap_up = function(reason) invisible(reason),
+  on_interrupt = function(reason) invisible(reason),
+  conversation_id = NULL
 ) {
   tempest_deputy_adapter_guard({
+    on_exceed <- match.arg(on_exceed)
+    on_unknown_cost <- match.arg(on_unknown_cost)
     if (
       !inherits(chat, "Chat") ||
         !is.function(on_start) ||
         !is.function(on_run) ||
         !is.function(on_completion) ||
-        !is.function(on_terminal)
+        !is.function(on_terminal) ||
+        !is.function(on_usage) ||
+        !is.function(on_wrap_up) ||
+        !is.function(on_interrupt)
     ) {
       tempest_deputy_adapter_error()
     }
@@ -1149,8 +1294,19 @@ tempest_deputy_chat_adapter <- function(
     usage_limits <- deputy::UsageLimits(
       max_requests = max_requests,
       max_tool_calls = max_tool_calls,
-      on_exceed = "stop"
+      max_seconds = max_seconds,
+      max_cost_usd = max_cost_usd,
+      on_exceed = on_exceed,
+      on_unknown_cost = on_unknown_cost
     )
+    if (is.null(context_policy)) {
+      context_policy <- deputy::ContextPolicy(
+        max_tokens = NULL,
+        max_tool_result_bytes = 64L * 1024L,
+        estimator = "auto",
+        fallback = "text"
+      )
+    }
     state <- new.env(parent = emptyenv())
     state$agent <- NULL
     state$base_run_context <- base_run_context
@@ -1160,6 +1316,10 @@ tempest_deputy_chat_adapter <- function(
     state$on_run <- on_run
     state$on_completion <- on_completion
     state$on_terminal <- on_terminal
+    state$on_usage <- on_usage
+    state$on_wrap_up <- on_wrap_up
+    state$on_interrupt <- on_interrupt
+    state$latest_usage <- NULL
     state$start_count <- 0L
     state$terminal_count <- 0L
     state$completion_count <- 0L
@@ -1178,7 +1338,7 @@ tempest_deputy_chat_adapter <- function(
         chat = chat,
         permissions = permissions,
         usage_limits = usage_limits,
-        context_policy = deputy::ContextPolicy(max_tokens = NULL),
+        context_policy = context_policy,
         session_id = deputy_session_id,
         run_context = base_run_context,
         agent_id = agent_id,
@@ -1190,6 +1350,17 @@ tempest_deputy_chat_adapter <- function(
         stop(error)
       }
     )
+    conversation_id <- conversation_id %||% manifest@research_run_id
+    if (
+      is.character(conversation_id) &&
+        length(conversation_id) == 1L &&
+        !is.na(conversation_id) &&
+        nzchar(conversation_id) &&
+        nchar(conversation_id, type = "bytes") <= 256L
+    ) {
+      attributes(conversation_id) <- NULL
+      agent$conversation_id <- conversation_id
+    }
     runtime_session_id <- agent$session_id()
     if (!identical(runtime_session_id, deputy_session_id)) {
       tempest_deputy_adapter_error()
@@ -1297,7 +1468,44 @@ tempest_deputy_chat_adapter <- function(
         NULL
       }
     )
+    usage_hook <- deputy::HookMatcher(
+      event = "PostModelRequest",
+      timeout = 0,
+      callback = function(context) {
+        tryCatch(
+          {
+            usage <- context$usage
+            if (!is.null(usage)) {
+              run_context <- context$run_context %||% state$base_run_context
+              snapshot <- list(
+                requests = as.integer(usage$requests %||% 0L),
+                tool_calls = as.integer(usage$tool_calls %||% 0L),
+                input_tokens = as.numeric(usage$input_tokens %||% 0),
+                output_tokens = as.numeric(usage$output_tokens %||% 0),
+                cached_tokens = as.numeric(usage$cached_tokens %||% 0),
+                total_tokens = as.numeric(usage$total_tokens %||% 0),
+                cost_usd = as.numeric(usage$cost_usd %||% NA_real_),
+                known_cost_usd = as.numeric(usage$known_cost_usd %||% 0),
+                request_number = as.integer(context$request_number %||% 0L),
+                deputy_run_id = context$run_id %||% NA_character_,
+                deputy_session_id = state$deputy_session_id,
+                stage = run_context$stage %||% state$base_run_context$stage,
+                role = run_context$role %||% state$base_run_context$role,
+                expert_id = run_context$expert_id %||%
+                  state$base_run_context$expert_id %||%
+                  NULL
+              )
+              state$latest_usage <- snapshot
+              state$on_usage(snapshot)
+            }
+          },
+          error = function(error) NULL
+        )
+        NULL
+      }
+    )
     agent$add_hook(start_hook)
+    agent$add_hook(usage_hook)
     agent$add_hook(terminal_hook)
 
     agent
@@ -1371,6 +1579,13 @@ tempest_deputy_trace_validate_base <- function(
     abort_fn(identity_msg %||% missing_msg)
   }
   canonical
+}
+
+tempest_deputy_chat_usage <- function(x) {
+  if (!inherits(x, "TempestDeputyChatAdapter") || !is.function(x$last_usage)) {
+    return(NULL)
+  }
+  x$last_usage()
 }
 
 tempest_deputy_chat_last_execution <- function(x) {

@@ -903,12 +903,35 @@ tempest_session_warmup_async <- function(
           )
         )
         orientation_active <<- TRUE
-        request <- manager$request_completion_async(
-          expert_id,
-          tempest_warmup_prompt(session$topic, expert),
-          stage = "warmup",
-          correlation_id = correlation_id
-        )
+        warmup_limits <- if (
+          !is.null(timeout_s) && is.finite(timeout_s) && timeout_s >= 1
+        ) {
+          wrap_up_s <- max(0.5, timeout_s - min(15, timeout_s * 0.25))
+          deputy::UsageLimits(
+            max_seconds = wrap_up_s,
+            on_exceed = "wrap_up"
+          )
+        } else {
+          NULL
+        }
+        request <- if (
+          "usage_limits" %in% names(formals(manager$request_completion_async))
+        ) {
+          manager$request_completion_async(
+            expert_id,
+            tempest_warmup_prompt(session$topic, expert),
+            stage = "warmup",
+            correlation_id = correlation_id,
+            usage_limits = warmup_limits
+          )
+        } else {
+          manager$request_completion_async(
+            expert_id,
+            tempest_warmup_prompt(session$topic, expert),
+            stage = "warmup",
+            correlation_id = correlation_id
+          )
+        }
         work <- tempest_otel_then(request, function(completion_id) {
           if (!orientation_active) {
             try(manager$cancel_completion(completion_id), silent = TRUE)
