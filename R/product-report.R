@@ -239,10 +239,17 @@ tempest_markdown_heading_text <- function(text) {
       "Markdown heading extraction requires one string."
     )
   }
+  if (!nzchar(trimws(text))) {
+    return(character())
+  }
   values <- tryCatch(
     {
+      html <- commonmark::markdown_html(text)
+      if (!rlang::is_string(html) || !nzchar(trimws(html))) {
+        return(character())
+      }
       document <- xml2::read_html(
-        commonmark::markdown_html(text),
+        html,
         options = c("RECOVER", "NOERROR", "NOWARNING", "NONET")
       )
       headings <- xml2::xml_find_all(

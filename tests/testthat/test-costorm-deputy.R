@@ -131,7 +131,12 @@ test_that("moderator delegates through persistent Deputy expert execution", {
                 }
                 value <- settled$value
               }
-              state$delegations[[delegation_number]] <- value
+              delegation_record <- if (inherits(value, "json")) {
+                jsonlite::fromJSON(value, simplifyVector = TRUE)
+              } else {
+                value
+              }
+              state$delegations[[delegation_number]] <- delegation_record
               result <- ellmer::ContentToolResult(
                 value = value,
                 request = request
@@ -632,8 +637,10 @@ test_that("delegate_to_expert returns a promise and resolves evidence", {
   expect_identical(promises::is.promising(promised), TRUE)
   settled <- await_tempest_promise(promised)
   expect_null(settled$error)
-  expect_identical(settled$value$expert, "Dr. AsyncDelegate")
-  expect_match(settled$value$response, "Expert evidence answer.", fixed = TRUE)
+  expect_s3_class(settled$value, "json")
+  payload <- jsonlite::fromJSON(settled$value, simplifyVector = TRUE)
+  expect_identical(payload$expert, "Dr. AsyncDelegate")
+  expect_match(payload$response, "Expert evidence answer.", fixed = TRUE)
 })
 
 test_that("session wrap-up, microcompact, clear_tool_results, and usage delegate to adapters", {

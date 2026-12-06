@@ -1043,7 +1043,7 @@ tempest_create_deputy_expert_delegation_tool <- function(
             deputy_session_id = trace$deputy_session_id
           )
         )
-        list(
+        payload <- list(
           expert_id = expert@expert_id,
           expert = expert@name,
           response = result$response,
@@ -1060,6 +1060,7 @@ tempest_create_deputy_expert_delegation_tool <- function(
             "skipped"
           }
         )
+        jsonlite::toJSON(payload, auto_unbox = TRUE, null = "null")
       }
     ) |>
       promises::catch(function(error) {
