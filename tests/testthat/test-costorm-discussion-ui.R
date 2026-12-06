@@ -112,3 +112,112 @@ test_that("discussion stylesheet uses Bootstrap tokens and keyboard paths", {
   expect_match(css, "prefers-reduced-motion: reduce", fixed = TRUE)
   expect_match(css, "max-width: 767.98px", fixed = TRUE)
 })
+
+test_that("streaming footer renders Wrap up button and commands advertise /compact", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+
+  app <- tempest:::tempest_shiny_module_env()
+  workspace <- new.env(parent = emptyenv())
+  workspace$list_retrieved_sources <- function() list()
+  workspace$list_proposed_claims <- function() list()
+  ses <- list2env(
+    list(experts = list(list(name = "Dr. WrapUp"))),
+    parent = emptyenv()
+  )
+  class(ses) <- "TempestSession"
+  test_session_private(ses, workspace = workspace)
+
+  streaming_footer <- paste(
+    as.character(app$chat_runtime_footer_ui(
+      ses,
+      chat_status = "streaming",
+      ns = shiny::NS("chat")
+    )),
+    collapse = ""
+  )
+  idle_footer <- paste(
+    as.character(app$chat_runtime_footer_ui(
+      ses,
+      chat_status = "idle",
+      ns = shiny::NS("chat")
+    )),
+    collapse = ""
+  )
+
+  expect_match(streaming_footer, "chat-wrap_up", fixed = TRUE)
+  expect_match(streaming_footer, "Wrap up", fixed = TRUE)
+  expect_no_match(idle_footer, "chat-wrap_up", fixed = TRUE)
+  expect_match(
+    app$chat_command_tools(ses, config = tempest_config()),
+    "/compact",
+    fixed = TRUE
+  )
+  expect_match(
+    app$chat_command_message("unknown", ses, config = tempest_config()),
+    "/compact",
+    fixed = TRUE
+  )
+
+  local_mocked_bindings(
+    tempest_session_usage = function(session) {
+      list(
+        requests = 2L,
+        tool_calls = 1L,
+        input_tokens = 200,
+        output_tokens = 150,
+        cached_tokens = 0,
+        total_tokens = 350,
+        known_cost_usd = 0
+      )
+    },
+    .env = asNamespace("tempest")
+  )
+  usage_footer <- paste(
+    as.character(app$chat_runtime_footer_ui(
+      ses,
+      chat_status = "idle",
+      ns = shiny::NS("chat")
+    )),
+    collapse = ""
+  )
+  expect_match(usage_footer, "2 reqs · 350 tok", fixed = TRUE)
+})
+
+test_that("mod_chat_server wires wrap_up button and /compact slash command", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("shinychat")
+
+  app <- tempest:::tempest_shiny_module_env()
+  body_text <- paste(deparse(body(app$mod_chat_server)), collapse = "\n")
+  expect_match(body_text, "tempest_session_request_wrap_up", fixed = TRUE)
+  expect_match(body_text, "tempest_session_microcompact", fixed = TRUE)
+  expect_match(body_text, "compact = list(", fixed = TRUE)
+
+  wrap_calls <- 0L
+  local_mocked_bindings(tempest_chat_openai = function(...) fake_chat())
+  local_mocked_bindings(
+    tempest_session_request_wrap_up = function(session, reason = NULL) {
+      wrap_calls <<- wrap_calls + 1L
+      TRUE
+    },
+    .env = asNamespace("tempest")
+  )
+  store <- app$new_session_store()
+  host_server <- function(input, output, session) {
+    config <- app$mod_config_server("config")
+    app$mod_chat_server("chat", config = config, store = store)
+  }
+  shiny::testServer(host_server, {
+    ses <- tempest_session(
+      "Wrap up UI server",
+      config = tempest_config(chat_fn = function(...) fake_chat()),
+      experts = list(test_expert(name = "Dr. UI"))
+    )
+    store$set_costorm_session(ses)
+    session$setInputs(`chat-wrap_up` = 1)
+    session$flushReact()
+    expect_identical(wrap_calls, 1L)
+  })
+})

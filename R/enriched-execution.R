@@ -206,15 +206,24 @@ tempest_enriched_execution_output <- function(record) {
 #'
 #' The callback runs each analysis in a fresh Deputy `RSession`, captures text,
 #' warnings, plots, and files written under the task directory, and closes the
-#' worker before returning. Code runs with the current user's local R access;
-#' use this callback only for code execution that has been explicitly enabled.
+#' worker before returning. By default, Deputy does not pass host environment
+#' variables (such as API keys) to the R subprocess and skips `.Renviron`. Code
+#' still runs with the current user's local R filesystem and network access; use
+#' this callback only for code execution that has been explicitly enabled.
 #'
 #' @param timeout Maximum time in seconds for each R evaluation.
+#' @param env Optional character vector of host environment variable names to
+#'   pass into the `RSession` subprocess (for example proxy variables), or
+#'   `"inherit"` to pass the full host environment. Defaults to `NULL` (only
+#'   system path, locale, and temporary-directory variables).
+#' @param libpath Optional character vector of library directories for the
+#'   `RSession` subprocess, searched in order. Defaults to `NULL` (uses the
+#'   current `.libPaths()` when the worker starts).
 #'
 #' @return A callback with the `function(task, directory)` interface used by
 #'   [tempest_enrich_report()]. It returns `output`, `files`, and `metadata`.
 #' @export
-tempest_r_executor <- function(timeout = 60) {
+tempest_r_executor <- function(timeout = 60, env = NULL, libpath = NULL) {
   if (
     !is.numeric(timeout) ||
       length(timeout) != 1L ||
@@ -228,6 +237,41 @@ tempest_r_executor <- function(timeout = 60) {
     )
   }
   timeout <- as.numeric(timeout)
+  if (
+    !is.null(env) &&
+      (!is.character(env) ||
+        anyNA(env) ||
+        any(!nzchar(trimws(env))))
+  ) {
+    tempest_enriched_execution_abort(
+      "`env` must be `NULL`, \"inherit\", or a character vector of variable names.",
+      class = "tempest_r_executor_config_error"
+    )
+  }
+  if (!is.null(env) && "inherit" %in% env && length(env) != 1L) {
+    tempest_enriched_execution_abort(
+      "`env` cannot combine \"inherit\" with individual variable names.",
+      class = "tempest_r_executor_config_error"
+    )
+  }
+  if (!is.null(env)) {
+    env <- unname(env)
+  }
+  if (
+    !is.null(libpath) &&
+      (!is.character(libpath) ||
+        length(libpath) == 0L ||
+        anyNA(libpath) ||
+        any(!nzchar(trimws(libpath))))
+  ) {
+    tempest_enriched_execution_abort(
+      "`libpath` must be `NULL` or a non-empty character vector of library paths.",
+      class = "tempest_r_executor_config_error"
+    )
+  }
+  if (!is.null(libpath)) {
+    libpath <- unname(libpath)
+  }
 
   function(task, directory) {
     if (!is.list(task)) {
@@ -268,7 +312,9 @@ tempest_r_executor <- function(timeout = 60) {
       agent,
       timeout = timeout,
       startup_timeout = startup_timeout,
-      max_output_bytes = 1024^2
+      max_output_bytes = 1024^2,
+      env = env,
+      libpath = libpath
     )
     on.exit(try(session$close(), silent = TRUE), add = TRUE)
 

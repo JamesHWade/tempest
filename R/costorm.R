@@ -299,6 +299,12 @@ TempestSession <- R6::R6Class(
           },
           on_terminal = function(terminal) {
             tempest_session_settle_agent_terminal(self, terminal)
+          },
+          on_wrap_up = function(reason) {
+            private$expert_manager_value$request_wrap_up(reason)
+          },
+          on_interrupt = function(reason) {
+            private$expert_manager_value$interrupt_active(reason)
           }
         ),
         error = function(error) {

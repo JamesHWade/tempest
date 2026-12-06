@@ -311,15 +311,19 @@ tempest_harvest_native_sources_from_content <- function(content, store) {
   ids <- character()
 
   if (inherits(content, "ellmer::ContentToolResponseSearch")) {
+    json <- tryCatch(content@json, error = function(e) NULL)
+    extra <- tryCatch(content@extra, error = function(e) NULL)
     ids <- c(
       ids,
       tempest_harvest_native_source_candidates(
-        content@json,
+        json %||% extra,
         store,
         kind = "native_search"
       )
     )
-    for (url in content@urls %||% character()) {
+    urls <- tryCatch(content@urls, error = function(e) NULL) %||%
+      tryCatch(content@sources, error = function(e) character())
+    for (url in urls %||% character()) {
       ids <- c(
         ids,
         tempest_upsert_native_resource(
@@ -329,7 +333,9 @@ tempest_harvest_native_sources_from_content <- function(content, store) {
       )
     }
   } else if (inherits(content, "ellmer::ContentToolResponseFetch")) {
-    json <- content@json %||% list()
+    json <- tryCatch(content@json, error = function(e) NULL) %||%
+      tryCatch(content@extra, error = function(e) list()) %||%
+      list()
     ids <- c(
       ids,
       tempest_upsert_native_resource(
@@ -356,7 +362,15 @@ tempest_harvest_native_sources_from_content <- function(content, store) {
   if (S7::S7_inherits(content)) {
     for (property in S7::prop_names(content)) {
       value <- S7::prop(content, property)
-      if (is.list(value)) {
+      if (S7::S7_inherits(value)) {
+        ids <- c(
+          ids,
+          tempest_harvest_native_sources_from_content(
+            value,
+            store
+          )
+        )
+      } else if (is.list(value)) {
         for (child in value) {
           ids <- c(
             ids,
@@ -381,7 +395,11 @@ tempest_harvest_native_sources_from_json <- function(json, store) {
   )
 }
 
-tempest_harvest_native_sources_from_turn <- function(turn, store) {
+tempest_harvest_native_sources_from_turn <- function(
+  turn,
+  store,
+  agent = NULL
+) {
   if (is.null(turn) || is.null(store)) {
     return(character())
   }
@@ -389,6 +407,24 @@ tempest_harvest_native_sources_from_turn <- function(turn, store) {
     return(character())
   }
   contents <- tryCatch(turn@contents, error = function(e) list())
+  if (!is.null(agent) && is.function(agent$restore_tool_result)) {
+    contents <- lapply(contents, function(content) {
+      if (inherits(content, "ellmer::ContentToolResult")) {
+        ref <- tryCatch(
+          deputy::tool_result_reference(content),
+          error = function(error) NULL
+        )
+        if (!is.null(ref)) {
+          restored <- tryCatch(
+            agent$restore_tool_result(content),
+            error = function(error) content
+          )
+          return(restored)
+        }
+      }
+      content
+    })
+  }
   ids <- unlist(
     purrr::map(contents, tempest_harvest_native_sources_from_content, store),
     use.names = FALSE

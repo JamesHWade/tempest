@@ -171,7 +171,10 @@ tempest_agent_completion_response_from_turn <- function(provider_turn) {
     tempest_agent_completion_binding_abort()
   }
   text_contents <- Filter(
-    \(content) inherits(content, "ellmer::ContentText"),
+    \(content) {
+      inherits(content, "ellmer::ContentText") &&
+        !tempest_deputy_adapter_is_run_instruction(content)
+    },
     contents
   )
   response <- paste(
@@ -188,7 +191,10 @@ tempest_agent_completion_response_matches_turn <- function(
   response <- tempest_agent_completion_text(response)
   turn_response <- tempest_agent_completion_response_from_turn(provider_turn)
   text_contents <- Filter(
-    \(content) inherits(content, "ellmer::ContentText"),
+    \(content) {
+      inherits(content, "ellmer::ContentText") &&
+        !tempest_deputy_adapter_is_run_instruction(content)
+    },
     provider_turn@contents
   )
   streamed_response <- paste(
@@ -221,20 +227,7 @@ tempest_agent_completion_trace <- function(deputy_execution) {
     "trace_id",
     "trace_type"
   )
-  terminal_statuses <- c(
-    "abandoned",
-    "complete",
-    "cost_limit",
-    "error",
-    "hook_requested_stop",
-    "input_token_limit",
-    "interrupted",
-    "output_token_limit",
-    "provider_error",
-    "request_limit",
-    "tool_call_limit",
-    "total_token_limit"
-  )
+  terminal_statuses <- tempest_deputy_terminal_statuses()
   delegation_fields <- c(
     "parent_run_id",
     "delegation_id",
@@ -252,9 +245,9 @@ tempest_agent_completion_trace <- function(deputy_execution) {
         "discarded",
         "terminal"
       ) &&
-    identical(
-      canonical$status == "complete",
-      canonical$completion_disposition %in% c("issued", "discarded")
+    tempest_deputy_status_disposition_valid(
+      canonical$status,
+      canonical$completion_disposition
     ) &&
     (!any(delegated) || all(delegated))
   if (!valid) {

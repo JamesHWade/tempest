@@ -4,10 +4,19 @@
 \alias{tempest_r_executor}
 \title{Create a Deputy-backed R execution callback}
 \usage{
-tempest_r_executor(timeout = 60)
+tempest_r_executor(timeout = 60, env = NULL, libpath = NULL)
 }
 \arguments{
 \item{timeout}{Maximum time in seconds for each R evaluation.}
+
+\item{env}{Optional character vector of host environment variable names to
+pass into the \code{RSession} subprocess (for example proxy variables), or
+\code{"inherit"} to pass the full host environment. Defaults to \code{NULL} (only
+system path, locale, and temporary-directory variables).}
+
+\item{libpath}{Optional character vector of library directories for the
+\code{RSession} subprocess, searched in order. Defaults to \code{NULL} (uses the
+current \code{.libPaths()} when the worker starts).}
 }
 \value{
 A callback with the \verb{function(task, directory)} interface used by
@@ -16,6 +25,8 @@ A callback with the \verb{function(task, directory)} interface used by
 \description{
 The callback runs each analysis in a fresh Deputy \code{RSession}, captures text,
 warnings, plots, and files written under the task directory, and closes the
-worker before returning. Code runs with the current user's local R access;
-use this callback only for code execution that has been explicitly enabled.
+worker before returning. By default, Deputy does not pass host environment
+variables (such as API keys) to the R subprocess and skips \code{.Renviron}. Code
+still runs with the current user's local R filesystem and network access; use
+this callback only for code execution that has been explicitly enabled.
 }

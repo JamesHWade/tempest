@@ -31,20 +31,7 @@ tempest_product_authority_expert_ids <- function(experts) {
 }
 
 tempest_product_authority_deputy_terminal_statuses <- function() {
-  c(
-    "abandoned",
-    "complete",
-    "cost_limit",
-    "error",
-    "hook_requested_stop",
-    "input_token_limit",
-    "interrupted",
-    "output_token_limit",
-    "provider_error",
-    "request_limit",
-    "tool_call_limit",
-    "total_token_limit"
-  )
+  tempest_deputy_terminal_statuses()
 }
 
 tempest_product_authority_validate_delegation_parents <- function(
@@ -62,8 +49,7 @@ tempest_product_authority_validate_delegation_parents <- function(
         identical(parent$trace_type, "deputy_run") &&
           identical(parent$deputy_run_id, trace$parent_run_id) &&
           identical(parent$agent_id, trace$parent_agent_id) &&
-          identical(parent$status, "complete") &&
-          identical(parent$completion_disposition, "issued") &&
+          tempest_deputy_trace_answered(parent) &&
           identical(parent$correlation_id, trace$correlation_id)
       },
       traces
@@ -906,10 +892,7 @@ tempest_product_authority_manifest_validate_trace_ids <- function(
       )
     }
     deputy_trace <- deputy_traces[[which(matches)]]
-    if (
-      !identical(deputy_trace$status, "complete") ||
-        !identical(deputy_trace$completion_disposition, "issued")
-    ) {
+    if (!tempest_deputy_trace_answered(deputy_trace)) {
       tempest_stage_record_abort(
         paste0(
           "A durable stage trace can bind only an issued, successfully ",

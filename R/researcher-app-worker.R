@@ -88,7 +88,11 @@ tempest_researcher_worker <- function(
   cfg <- tempest_researcher_tools_config(cfg, selected)
   enrichment <- list(
     allow_code = request$allow_code,
-    executor = if (request$allow_code) tempest_r_executor() else NULL,
+    executor = if (request$allow_code) {
+      tempest_r_executor(libpath = .libPaths())
+    } else {
+      NULL
+    },
     image_generator = if (request$allow_images) {
       tempest_image_generator()
     } else {

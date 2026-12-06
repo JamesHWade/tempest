@@ -51,3 +51,19 @@ test_that("product arrays and persisted lists reject coercion and secrets", {
     class = "tempest_product_validation_error"
   )
 })
+
+test_that("markdown heading extraction handles empty and blank inputs", {
+  expect_identical(tempest:::tempest_markdown_heading_text(""), character())
+  expect_identical(
+    tempest:::tempest_markdown_heading_text("   \n\t"),
+    character()
+  )
+  expect_identical(
+    tempest:::tempest_markdown_has_heading("", "Execution review"),
+    FALSE
+  )
+  expect_identical(
+    tempest:::tempest_markdown_heading_text("# First\n\n## Second"),
+    c("First", "Second")
+  )
+})
