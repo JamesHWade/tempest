@@ -180,6 +180,8 @@ TempestDeputyExpertManager <- R6::R6Class(
       private$sessions <- new.env(hash = TRUE, parent = emptyenv())
       private$bindings <- new.env(hash = TRUE, parent = emptyenv())
       private$active_sessions <- new.env(hash = TRUE, parent = emptyenv())
+      private$session_queues <- new.env(hash = TRUE, parent = emptyenv())
+      private$queued_requests <- new.env(hash = TRUE, parent = emptyenv())
       for (expert in experts) {
         assign(expert@expert_id, expert, private$experts)
       }
@@ -360,35 +362,116 @@ TempestDeputyExpertManager <- R6::R6Class(
         "stage",
         c("dialogue", "warmup")
       )
+      prompt_text <- tempest_agent_completion_text(prompt)
       session <- self$get_or_create(expert_id)
-      token <- tempest_uuid("active-expert")
-      assign(token, session$session_id, envir = private$active_sessions)
-      cleanup <- function() {
-        if (exists(token, envir = private$active_sessions, inherits = FALSE)) {
-          rm(list = token, envir = private$active_sessions)
+      session_id <- session$session_id
+
+      run_request <- function() {
+        current_session <- self$get_or_create(
+          expert_id,
+          session_id = session_id
+        )
+        token <- tempest_uuid("active-expert")
+        assign(
+          token,
+          current_session$session_id,
+          envir = private$active_sessions
+        )
+        cleanup <- function() {
+          if (
+            exists(token, envir = private$active_sessions, inherits = FALSE)
+          ) {
+            rm(list = token, envir = private$active_sessions)
+          }
+          invisible(NULL)
         }
-        invisible(NULL)
-      }
-      promise <- tryCatch(
-        session$chat$chat_async(
-          tempest_agent_completion_text(prompt),
-          echo = "none",
-          run_context = list(
-            correlation_id = correlation_id,
-            role = "expert",
-            stage = stage
+        promise <- tryCatch(
+          current_session$chat$chat_async(
+            prompt_text,
+            echo = "none",
+            run_context = list(
+              correlation_id = correlation_id,
+              role = "expert",
+              stage = stage
+            ),
+            usage_limits = usage_limits
           ),
-          usage_limits = usage_limits
-        ),
-        error = function(error) {
-          cleanup()
-          stop(error)
+          error = function(error) {
+            cleanup()
+            stop(error)
+          }
+        )
+        promises::finally(
+          promises::then(promise, onFulfilled = tempest_agent_completion_id),
+          cleanup
+        )
+      }
+
+      prev_entry <- if (
+        exists(session_id, envir = private$session_queues, inherits = FALSE)
+      ) {
+        get(session_id, envir = private$session_queues, inherits = FALSE)
+      } else {
+        NULL
+      }
+
+      if (is.null(prev_entry)) {
+        result_promise <- run_request()
+      } else {
+        wait_token <- tempest_uuid("queued-expert")
+        wait_state <- new.env(parent = emptyenv())
+        wait_state$session_id <- session_id
+        wait_state$cancelled <- FALSE
+        assign(wait_token, wait_state, envir = private$queued_requests)
+        result_promise <- promises::then(
+          prev_entry$promise,
+          onFulfilled = function(ignored) {
+            if (
+              exists(
+                wait_token,
+                envir = private$queued_requests,
+                inherits = FALSE
+              )
+            ) {
+              rm(list = wait_token, envir = private$queued_requests)
+            }
+            if (isTRUE(wait_state$cancelled)) {
+              tempest_deputy_expert_abort(
+                "Expert session {.val {session_id}} request was interrupted before starting."
+              )
+            }
+            run_request()
+          }
+        )
+      }
+
+      queue_token <- tempest_uuid("expert-queue")
+      release_queue <- function(ignored) {
+        if (
+          exists(session_id, envir = private$session_queues, inherits = FALSE)
+        ) {
+          current <- get(
+            session_id,
+            envir = private$session_queues,
+            inherits = FALSE
+          )
+          if (identical(current$token, queue_token)) {
+            rm(list = session_id, envir = private$session_queues)
+          }
         }
+        NULL
+      }
+      gate <- promises::then(
+        result_promise,
+        onFulfilled = release_queue,
+        onRejected = release_queue
       )
-      promises::finally(
-        promises::then(promise, onFulfilled = tempest_agent_completion_id),
-        cleanup
+      assign(
+        session_id,
+        list(token = queue_token, promise = gate),
+        envir = private$session_queues
       )
+      result_promise
     },
 
     request_wrap_up = function(reason = NULL) {
@@ -436,6 +519,18 @@ TempestDeputyExpertManager <- R6::R6Class(
             )
             interrupted <- isTRUE(res) || interrupted
           }
+        }
+      }
+      queued_tokens <- ls(private$queued_requests, all.names = TRUE)
+      for (token in queued_tokens) {
+        if (exists(token, envir = private$queued_requests, inherits = FALSE)) {
+          wait_state <- get(
+            token,
+            envir = private$queued_requests,
+            inherits = FALSE
+          )
+          wait_state$cancelled <- TRUE
+          interrupted <- TRUE
         }
       }
       invisible(interrupted)
@@ -702,6 +797,11 @@ TempestDeputyExpertManager <- R6::R6Class(
       }
       rm(list = session_id, envir = private$sessions)
       rm(list = session_id, envir = private$bindings)
+      if (
+        exists(session_id, envir = private$session_queues, inherits = FALSE)
+      ) {
+        rm(list = session_id, envir = private$session_queues)
+      }
       list(retired = TRUE, cancellation_supported = supported)
     }
   ),
@@ -725,6 +825,8 @@ TempestDeputyExpertManager <- R6::R6Class(
     sessions = NULL,
     bindings = NULL,
     active_sessions = NULL,
+    session_queues = NULL,
+    queued_requests = NULL,
 
     source_ids = function() {
       vapply(

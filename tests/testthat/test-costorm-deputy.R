@@ -643,6 +643,314 @@ test_that("delegate_to_expert returns a promise and resolves evidence", {
   expect_match(payload$response, "Expert evidence answer.", fixed = TRUE)
 })
 
+test_that("delegate_to_expert serializes concurrent requests to the same expert", {
+  skip_if_not_installed("coro")
+  skip_if_not_installed("later")
+  skip_if_not_installed("promises")
+
+  expert <- test_expert(name = "Dr. SerialDelegate")
+  resolve_first <- NULL
+  first_gate <- promises::promise(function(resolve, reject) {
+    resolve_first <<- resolve
+  })
+  expert_chat <- fake_chat(text = list("First answer.", "Second answer."))
+  base_stream_async <- expert_chat$stream_async
+  call_index <- 0L
+  expert_chat$stream_async <- function(
+    prompt = NULL,
+    stream = c("text", "content"),
+    controller = NULL
+  ) {
+    call_index <<- call_index + 1L
+    current_index <- call_index
+    inner <- base_stream_async(
+      prompt = prompt,
+      stream = stream,
+      controller = controller
+    )
+    coro::async_generator(function() {
+      if (identical(current_index, 1L)) {
+        coro::await(first_gate)
+      }
+      repeat {
+        chunk <- inner()
+        if (promises::is.promising(chunk)) {
+          chunk <- coro::await(chunk)
+        }
+        if (coro::is_exhausted(chunk)) {
+          break
+        }
+        coro::yield(chunk)
+      }
+      coro::exhausted()
+    })()
+  }
+
+  config <- tempest_config(
+    chat_fn = function(role, model, system_prompt, echo) {
+      if (identical(role, "expert")) {
+        return(expert_chat)
+      }
+      fake_chat()
+    }
+  )
+  session <- tempest_session(
+    "Serialized expert topic",
+    config = config,
+    experts = list(expert)
+  )
+  moderator <- tempest:::tempest_session_chat(session, "moderator")
+  delegate_tool <- moderator$get_tools()[["delegate_to_expert"]]
+
+  p1 <- delegate_tool(expert_id = expert@expert_id, question = "First question")
+  p2 <- delegate_tool(
+    expert_id = expert@expert_id,
+    question = "Second question"
+  )
+  later::run_now(0.02)
+  expect_identical(length(expert_chat$.calls()), 1L)
+
+  resolve_first(TRUE)
+  settled <- await_tempest_promise(promises::promise_all(
+    first = p1,
+    second = p2
+  ))
+  expect_null(settled$error)
+  expect_identical(length(expert_chat$.calls()), 2L)
+
+  first_payload <- jsonlite::fromJSON(
+    settled$value$first,
+    simplifyVector = TRUE
+  )
+  second_payload <- jsonlite::fromJSON(
+    settled$value$second,
+    simplifyVector = TRUE
+  )
+  expect_identical(first_payload$response, "First answer.")
+  expect_identical(second_payload$response, "Second answer.")
+
+  err_chat <- fake_chat(text = list("Recovered answer."))
+  err_base_stream_async <- err_chat$stream_async
+  err_call <- 0L
+  err_chat$stream_async <- function(
+    prompt = NULL,
+    stream = c("text", "content"),
+    controller = NULL
+  ) {
+    err_call <<- err_call + 1L
+    if (identical(err_call, 1L)) {
+      return(coro::async_generator(function() {
+        coro::await(promises::promise_resolve(TRUE))
+        stop("boom")
+      })())
+    }
+    err_base_stream_async(
+      prompt = prompt,
+      stream = stream,
+      controller = controller
+    )
+  }
+  err_session <- tempest_session(
+    "Serialized error recovery topic",
+    config = tempest_config(
+      chat_fn = function(role, model, system_prompt, echo) {
+        if (identical(role, "expert")) {
+          return(err_chat)
+        }
+        fake_chat()
+      }
+    ),
+    experts = list(expert)
+  )
+  err_delegate <- tempest:::tempest_session_chat(
+    err_session,
+    "moderator"
+  )$get_tools()[["delegate_to_expert"]]
+
+  q1 <- err_delegate(expert_id = expert@expert_id, question = "Failing call")
+  q2 <- err_delegate(expert_id = expert@expert_id, question = "Recovery call")
+  s1 <- await_tempest_promise(q1)
+  s2 <- await_tempest_promise(q2)
+  expect_s3_class(s1$error, "tempest_deputy_expert_error")
+  expect_null(s2$error)
+  recovered_payload <- jsonlite::fromJSON(s2$value, simplifyVector = TRUE)
+  expect_identical(recovered_payload$response, "Recovered answer.")
+})
+
+test_that("delegate_to_expert runs concurrent requests for different experts in parallel", {
+  skip_if_not_installed("coro")
+  skip_if_not_installed("later")
+  skip_if_not_installed("promises")
+
+  expert_a <- test_expert(name = "Dr. ParallelA")
+  expert_b <- test_expert(name = "Dr. ParallelB")
+  resolve_a <- NULL
+  gate_a <- promises::promise(function(resolve, reject) {
+    resolve_a <<- resolve
+  })
+  chat_a <- fake_chat(text = list("Slow A"))
+  base_stream_a <- chat_a$stream_async
+  chat_a$stream_async <- function(
+    prompt = NULL,
+    stream = c("text", "content"),
+    controller = NULL
+  ) {
+    inner <- base_stream_a(
+      prompt = prompt,
+      stream = stream,
+      controller = controller
+    )
+    coro::async_generator(function() {
+      coro::await(gate_a)
+      repeat {
+        chunk <- inner()
+        if (promises::is.promising(chunk)) {
+          chunk <- coro::await(chunk)
+        }
+        if (coro::is_exhausted(chunk)) {
+          break
+        }
+        coro::yield(chunk)
+      }
+      coro::exhausted()
+    })()
+  }
+  chat_b <- fake_chat(text = list("Fast B"))
+
+  expert_chats <- list()
+  expert_chats[[expert_a@expert_id]] <- chat_a
+  expert_chats[[expert_b@expert_id]] <- chat_b
+  next_expert_idx <- 0L
+  session <- tempest_session(
+    "Parallel different experts topic",
+    config = tempest_config(
+      chat_fn = function(role, model, system_prompt, echo) {
+        if (identical(role, "expert")) {
+          next_expert_idx <<- next_expert_idx + 1L
+          if (identical(next_expert_idx, 1L)) {
+            return(chat_a)
+          }
+          return(chat_b)
+        }
+        fake_chat()
+      }
+    ),
+    experts = list(expert_a, expert_b)
+  )
+  delegate_tool <- tempest:::tempest_session_chat(
+    session,
+    "moderator"
+  )$get_tools()[["delegate_to_expert"]]
+
+  p_a <- delegate_tool(expert_id = expert_a@expert_id, question = "Slow query")
+  a_settled <- FALSE
+  promises::then(
+    p_a,
+    onFulfilled = function(ignored) {
+      a_settled <<- TRUE
+    },
+    onRejected = function(ignored) {
+      a_settled <<- TRUE
+    }
+  )
+  p_b <- delegate_tool(expert_id = expert_b@expert_id, question = "Fast query")
+
+  settled_b <- await_tempest_promise(p_b)
+  expect_null(settled_b$error)
+  expect_identical(
+    jsonlite::fromJSON(settled_b$value, simplifyVector = TRUE)$response,
+    "Fast B"
+  )
+  expect_identical(a_settled, FALSE)
+
+  resolve_a(TRUE)
+  settled_a <- await_tempest_promise(p_a)
+  expect_null(settled_a$error)
+  expect_identical(
+    jsonlite::fromJSON(settled_a$value, simplifyVector = TRUE)$response,
+    "Slow A"
+  )
+})
+
+test_that("interrupt_active cancels queued expert requests before starting", {
+  skip_if_not_installed("coro")
+  skip_if_not_installed("later")
+  skip_if_not_installed("promises")
+
+  expert_a <- test_expert(name = "Dr. CancelQueued")
+  resolve_a <- NULL
+  gate_a <- promises::promise(function(resolve, reject) {
+    resolve_a <<- resolve
+  })
+  chat_a <- fake_chat(text = list("First answer.", "Second answer."))
+  base_stream_a <- chat_a$stream_async
+  chat_a$stream_async <- function(
+    prompt = NULL,
+    stream = c("text", "content"),
+    controller = NULL
+  ) {
+    inner <- base_stream_a(
+      prompt = prompt,
+      stream = stream,
+      controller = controller
+    )
+    coro::async_generator(function() {
+      coro::await(gate_a)
+      repeat {
+        chunk <- inner()
+        if (promises::is.promising(chunk)) {
+          chunk <- coro::await(chunk)
+        }
+        if (coro::is_exhausted(chunk)) {
+          break
+        }
+        coro::yield(chunk)
+      }
+      coro::exhausted()
+    })()
+  }
+
+  session <- tempest_session(
+    "Cancel queued expert request topic",
+    config = tempest_config(
+      chat_fn = function(role, model, system_prompt, echo) {
+        if (identical(role, "expert")) {
+          return(chat_a)
+        }
+        fake_chat()
+      }
+    ),
+    experts = list(expert_a)
+  )
+  manager <- tempest:::tempest_session_expert_manager(session)
+
+  p1 <- manager$request_completion_async(
+    expert_a@expert_id,
+    "First prompt",
+    stage = "dialogue"
+  )
+  p2 <- manager$request_completion_async(
+    expert_a@expert_id,
+    "Second prompt",
+    stage = "dialogue"
+  )
+  later::run_now(0.02)
+  expect_identical(length(chat_a$.calls()), 1L)
+
+  expect_identical(manager$interrupt_active("user_interrupt"), TRUE)
+
+  resolve_a(TRUE)
+  await_tempest_promise(p1)
+  s2 <- await_tempest_promise(p2)
+  expect_s3_class(s2$error, "tempest_deputy_expert_error")
+  expect_match(
+    conditionMessage(s2$error),
+    "interrupted before starting",
+    fixed = TRUE
+  )
+  expect_identical(length(chat_a$.calls()), 1L)
+})
+
 test_that("session wrap-up, microcompact, clear_tool_results, and usage delegate to adapters", {
   expert <- test_expert(name = "Dr. SessionControls")
   mod_chat <- fake_chat(text = list("ok"))
