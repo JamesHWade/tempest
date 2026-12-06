@@ -2,6 +2,30 @@
 
 ## tempest 0.0.0.9000
 
+- Tempest now requires `deputy` (\>= 0.0.0.9009) and adopts graceful
+  limit and host-requested wrap-up (`on_exceed = "wrap_up"`,
+  `request_wrap_up()`), unified terminal stop reasons including
+  `"time_limit"` and `"wrap_up_requested"`, `ContentRunInstruction`
+  filtering, compaction-safe transcript turn boundaries
+  (`get_turns(activity = FALSE, notes = FALSE)`), offloaded tool-result
+  restoration and cleanup, `conversation_id` correlation with
+  `research_run_id`, `PostModelRequest` live usage tracking, and
+  non-blocking asynchronous `delegate_to_expert` execution in Co-STORM.
+
+- [`tempest_app()`](https://jameshwade.github.io/tempest/reference/tempest_app.md)
+  now adds a streaming **Wrap up** button, a `/compact` slash command to
+  drop older tool results from context without losing transcript
+  history, an optional live request/token usage badge in the discussion
+  footer, and offloaded tool-result cleanup when sessions end or reset.
+
+- [`tempest_r_executor()`](https://jameshwade.github.io/tempest/reference/tempest_r_executor.md)
+  now accepts `env` and `libpath` arguments with Deputy’s stripped
+  subprocess environment by default, and
+  [`tempest_researcher_app()`](https://jameshwade.github.io/tempest/reference/tempest_researcher_app.md)
+  forwards the host
+  [`.libPaths()`](https://rdrr.io/r/base/libPaths.html) to its R
+  execution worker.
+
 - Revamped the pkgdown site, `README.md`, and vignettes with a branded
   `_brand.yml` theme, light/dark mode support, an ecosystem architecture
   diagram, a redesigned landing page, and five streamlined task-focused
