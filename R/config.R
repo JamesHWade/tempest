@@ -441,7 +441,7 @@ tempest_config <- function(
 
 # Whether the installed ellmer takes `chat_openai(auth = )`, the ChatGPT
 # subscription-authentication port (tidyverse/ellmer#1067). Released ellmer
-# 0.5.0 does not; the port lives on a fork. Kept as a seam so tests can
+# 0.5.2 does not; the port lives on a fork. Kept as a seam so tests can
 # exercise both answers without swapping ellmer builds.
 tempest_chat_openai_supports_auth <- function() {
   "auth" %in% names(formals(ellmer::chat_openai))

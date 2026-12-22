@@ -1298,8 +1298,11 @@ test_that("URL safety rejects obfuscated and resolved private addresses", {
     )
   }
 
-  expect_equal(tempest:::tempest_url_is_safe(NA_character_), FALSE)
-  expect_equal(tempest:::tempest_url_is_safe(""), FALSE)
+  expect_identical(
+    tempest:::tempest_normalize_url(NA_character_),
+    NA_character_
+  )
+  expect_identical(tempest:::tempest_normalize_url(""), NA_character_)
   expect_error(
     tempest:::tempest_validate_fetch_url(
       "https://research.example/page",

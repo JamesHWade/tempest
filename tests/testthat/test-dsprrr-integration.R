@@ -1,6 +1,5 @@
 test_that("tempest_make_dsprrr_modules creates modules", {
-  cfg <- tempest_config()
-  result <- tempest:::tempest_make_dsprrr_modules(cfg)
+  result <- tempest:::tempest_make_dsprrr_modules()
 
   expect_type(result, "list")
   expect_contains(

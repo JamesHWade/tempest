@@ -107,7 +107,7 @@ test_that("trajectory review validation rechecks canonical collection invariants
     tempest_trajectory_review_payload,
     duplicate[setdiff(names(duplicate), "review_id")]
   )
-  duplicate$review_id <- tempest_trajectory_digest(payload)
+  duplicate$review_id <- tempest_product_sha256_id(payload)
   expect_snapshot(
     error = TRUE,
     do.call(TempestTrajectoryReview, duplicate)
@@ -187,7 +187,7 @@ test_that("trajectory review validation owns nested source invariants", {
       tempest_trajectory_review_payload,
       malformed[setdiff(names(malformed), "review_id")]
     )
-    malformed$review_id <- tempest_trajectory_digest(payload)
+    malformed$review_id <- tempest_product_sha256_id(payload)
     expect_error(do.call(TempestTrajectoryReview, malformed))
   }
 })
@@ -227,7 +227,7 @@ test_that("trajectory review rejects source-impossible evidence identities", {
     tempest_trajectory_review_payload,
     malformed[setdiff(names(malformed), "review_id")]
   )
-  malformed$review_id <- tempest_trajectory_digest(payload)
+  malformed$review_id <- tempest_product_sha256_id(payload)
 
   expect_error(
     do.call(TempestTrajectoryReview, malformed),
@@ -243,7 +243,7 @@ test_that("trajectory review rejects source-impossible projected identifiers", {
       tempest_trajectory_review_payload,
       value[setdiff(names(value), "review_id")]
     )
-    value$review_id <- tempest_trajectory_digest(payload)
+    value$review_id <- tempest_product_sha256_id(payload)
     do.call(TempestTrajectoryReview, value)
   }
   impossible <- "an impossible projected identifier with prose"
@@ -337,7 +337,7 @@ test_that("trajectory review revalidates ordered stage and Deputy identities", {
       tempest_trajectory_review_payload,
       value[setdiff(names(value), "review_id")]
     )
-    value$review_id <- tempest_trajectory_digest(payload)
+    value$review_id <- tempest_product_sha256_id(payload)
     do.call(TempestTrajectoryReview, value)
   }
 
@@ -407,7 +407,7 @@ test_that("trajectory review revalidates ordered stage and Deputy identities", {
   empty_output$output <- list(
     kind = NULL,
     count = 0L,
-    digest = tempest_trajectory_digest("forged-empty-output")
+    digest = tempest_product_sha256_id("forged-empty-output")
   )
   wrong_empty_digest$stages$items[[succeeded]] <- empty_output
   wrong_empty_digest$stages <- tempest_trajectory_collection(
@@ -790,7 +790,7 @@ test_that("trajectory review revalidates ordered stage and Deputy identities", {
   wrong_truncated_proof$joins$total <- truncated$joins$total
   wrong_truncated_proof$joins$omitted <-
     truncated$joins$total - wrong_truncated_proof$joins$retained
-  wrong_truncated_proof$joins$digest <- tempest_trajectory_digest(
+  wrong_truncated_proof$joins$digest <- tempest_product_sha256_id(
     "truncated-join-graph"
   )
   expect_error(rebuild(wrong_truncated_proof), "proof contract")
@@ -902,7 +902,7 @@ test_that("trajectory review preserves Co-STORM session ownership", {
     tempest_trajectory_review_payload,
     properties[setdiff(names(properties), "review_id")]
   )
-  properties$review_id <- tempest_trajectory_digest(payload)
+  properties$review_id <- tempest_product_sha256_id(payload)
 
   expect_error(
     do.call(TempestTrajectoryReview, properties),
@@ -940,7 +940,7 @@ test_that("trajectory review binds complete Deputy lineage joins", {
       tempest_trajectory_review_payload,
       value[setdiff(names(value), "review_id")]
     )
-    value$review_id <- tempest_trajectory_digest(payload)
+    value$review_id <- tempest_product_sha256_id(payload)
     do.call(TempestTrajectoryReview, value)
   }
   parent <- properties$agent_runs$items[[1L]]
@@ -1157,20 +1157,6 @@ test_that("trajectory ordered collections preserve authoritative prefixes", {
   expect_identical(identical(first$digest, second$digest), FALSE)
 })
 
-test_that("trajectory findings use fixed complete per-stage counts", {
-  records <- test_promotion_fixture("storm")$research@state$stage_records
-  counts <- tempest:::tempest_trajectory_stage_finding_counts(records)
-  codes <- names(tempest:::tempest_trajectory_finding_severities())[1:6]
-
-  expect_named(counts, tempest:::tempest_program_set_stages())
-  expect_identical(
-    lapply(counts, names),
-    rep(list(codes), length(counts)) |>
-      stats::setNames(names(counts))
-  )
-  expect_all_true(unlist(counts, use.names = FALSE) >= 0L)
-})
-
 test_that("trajectory promotion lanes rebind proposals and acceptance", {
   fixture <- test_promotion_bundle("storm")
   bundle_before <- tempest:::tempest_promotion_bundle_data(fixture$bundle)
@@ -1195,7 +1181,7 @@ test_that("trajectory promotion lanes rebind proposals and acceptance", {
     tempest_trajectory_review_payload,
     wrong_proposal_schema[setdiff(names(wrong_proposal_schema), "review_id")]
   )
-  wrong_proposal_schema$review_id <- tempest_trajectory_digest(payload)
+  wrong_proposal_schema$review_id <- tempest_product_sha256_id(payload)
   expect_error(
     do.call(TempestTrajectoryReview, wrong_proposal_schema),
     "schema digest"
@@ -1214,7 +1200,7 @@ test_that("trajectory promotion lanes rebind proposals and acceptance", {
     tempest_trajectory_review_payload,
     too_many_claims[setdiff(names(too_many_claims), "review_id")]
   )
-  too_many_claims$review_id <- tempest_trajectory_digest(payload)
+  too_many_claims$review_id <- tempest_product_sha256_id(payload)
   expect_error(
     do.call(TempestTrajectoryReview, too_many_claims),
     "complete evidence"
@@ -1233,7 +1219,7 @@ test_that("trajectory promotion lanes rebind proposals and acceptance", {
     tempest_trajectory_review_payload,
     forged_all_claims[setdiff(names(forged_all_claims), "review_id")]
   )
-  forged_all_claims$review_id <- tempest_trajectory_digest(payload)
+  forged_all_claims$review_id <- tempest_product_sha256_id(payload)
   expect_error(
     do.call(TempestTrajectoryReview, forged_all_claims),
     "claim selection digest"

@@ -285,15 +285,15 @@ test_that("enriched rendering rejects unsafe local assets and source schemes", {
     "assets/image.svg"
   ))
   expect_identical(
-    tempest:::tempest_enriched_render_safe_url("javascript:alert(1)"),
+    tempest:::tempest_safe_http_url("javascript:alert(1)"),
     NULL
   )
   expect_identical(
-    tempest:::tempest_enriched_render_safe_url("data:text/html,hello"),
+    tempest:::tempest_safe_http_url("data:text/html,hello"),
     NULL
   )
   expect_identical(
-    tempest:::tempest_enriched_render_safe_url("https://example.org/source"),
+    tempest:::tempest_safe_http_url("https://example.org/source"),
     "https://example.org/source"
   )
 })

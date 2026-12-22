@@ -27,24 +27,6 @@ test_program_set <- function(path = NULL, ...) {
   )
 }
 
-test_program_set_manifest <- function(path) {
-  jsonlite::read_json(
-    file.path(path, "program-set.json"),
-    simplifyVector = FALSE
-  )
-}
-
-test_write_program_set_manifest <- function(path, manifest) {
-  jsonlite::write_json(
-    manifest,
-    file.path(path, "program-set.json"),
-    auto_unbox = TRUE,
-    pretty = TRUE,
-    null = "null",
-    digits = NA
-  )
-}
-
 test_governed_procedure_ref <- function(
   stage,
   program_artifact_id,

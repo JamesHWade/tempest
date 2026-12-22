@@ -635,6 +635,13 @@ tempest_claim_review_record <- function(x) {
   rlang::duplicate(x@record, shallow = FALSE)
 }
 
+# Keep repair source IDs a JSON array even when there is only one.
+tempest_claim_review_json_record <- function(review) {
+  record <- tempest_claim_review_record(review)
+  record$repair$source_ids <- unname(as.list(record$repair$source_ids))
+  record
+}
+
 tempest_claim_review_from_data <- function(value) {
   if (
     !is.list(value) ||

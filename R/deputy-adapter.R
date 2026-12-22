@@ -1587,7 +1587,3 @@ tempest_deputy_chat_usage <- function(x) {
   }
   x$last_usage()
 }
-
-tempest_deputy_chat_last_execution <- function(x) {
-  tempest_deputy_adapter_error()
-}

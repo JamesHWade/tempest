@@ -567,17 +567,6 @@ session_storage_root <- function(session) {
   tempest:::tempest_session_archive_storage_root(session$token %||% "session")
 }
 
-session_secure_permissions <- function(path) {
-  tempest:::tempest_session_archive_secure_permissions(path)
-}
-
-session_bundle_enforce_quota <- function(
-  path,
-  max_bytes = getOption("tempest.shiny.session_quota_bytes", 100 * 1024^2)
-) {
-  tempest:::tempest_session_archive_enforce_quota(path, max_bytes = max_bytes)
-}
-
 session_archive_write <- function(store, file) {
   if (is.null(store$peek_costorm_session())) {
     stop("No Co-STORM session is active.", call. = FALSE)
@@ -596,10 +585,6 @@ session_archive_extract <- function(archive, root) {
     root,
     reader = function(root) tempest:::tempest_costorm_archive_read(root)
   )
-}
-
-session_archive_listing_is_safe <- function(entries, sizes) {
-  tempest:::tempest_session_archive_listing_is_safe(entries, sizes)
 }
 
 session_persistence_status_ui <- function(state) {

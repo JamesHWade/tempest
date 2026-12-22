@@ -609,27 +609,6 @@ TempestSession <- R6::R6Class(
       })
       paste(lines, collapse = "\n")
     },
-    get_expert_names = function() {
-      purrr::map_chr(
-        self$experts,
-        \(expert) expert@name
-      )
-    },
-    get_expert_descriptions = function() {
-      descs <- purrr::map_chr(self$experts, function(expert) {
-        paste0(
-          "- **",
-          expert@name,
-          "** [",
-          expert@expert_id,
-          "] (",
-          expert@title,
-          "): ",
-          expert@description
-        )
-      })
-      paste(descs, collapse = "\n")
-    },
     update_mindmap = function(last_exchange) {
       tempest_session_assert_mutable(self, "update the mind map")
       tempest_agent_completion_text(last_exchange)
@@ -664,14 +643,6 @@ TempestSession <- R6::R6Class(
     },
     get_active_experts = function() {
       private$expert_manager_value$list_experts(active_only = TRUE)
-    },
-    check_and_expand_nodes = function() {
-      tempest_session_assert_mutable(self, "project the mind map")
-      tempest_session_commit_mindmap(
-        self,
-        tempest_costorm_mindmap_projection(self)
-      )
-      invisible(0L)
     },
     get_discussed_source_ids = function() {
       all_text <- paste(purrr::map_chr(self$transcript, "text"), collapse = " ")

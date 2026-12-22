@@ -964,39 +964,6 @@ test_that("terminal research manifest statuses are absorbing and idempotent", {
   }
 })
 
-test_that("execution path and support status are independent dimensions", {
-  combinations <- expand.grid(
-    execution_path = tempest_execution_paths(),
-    support_status = tempest_support_statuses(),
-    stringsAsFactors = FALSE
-  )
-  records <- lapply(
-    seq_len(nrow(combinations)),
-    function(index) {
-      tempest_research_provenance_record(
-        combinations$execution_path[[index]],
-        combinations$support_status[[index]]
-      )
-    }
-  )
-
-  expect_length(records, 15L)
-  expect_identical(
-    tempest_research_provenance_record("governed", "unsupported"),
-    list(execution_path = "governed", support_status = "unsupported")
-  )
-  expect_error(
-    tempest_research_provenance_record("dsprrr", "verified"),
-    class = "tempest_research_manifest_error",
-    regexp = "execution_path"
-  )
-  expect_error(
-    tempest_research_provenance_record("grounded", "supported"),
-    class = "tempest_research_manifest_error",
-    regexp = "support_status"
-  )
-})
-
 test_that("research manifests retain exact artifact input provenance", {
   knowledge <- do.call(
     tempest_artifact_knowledge,

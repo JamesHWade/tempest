@@ -108,7 +108,7 @@ Tempest uses [ellmer](https://ellmer.tidyverse.org/) for model access. Set your 
 options(tempest.chat = "anthropic/claude-sonnet-4-20250514")
 ```
 
-With the subscription-auth `ellmer` port (`tidyverse/ellmer#1067`), default `openai/` models reuse Codex CLI file-backed authentication (`codex login -c 'cli_auth_credentials_store="file"'`); with released `ellmer` (>= 0.5.0), Tempest uses `OPENAI_API_KEY`.
+With the subscription-auth `ellmer` port (`tidyverse/ellmer#1067`), default `openai/` models reuse Codex CLI file-backed authentication (`codex login -c 'cli_auth_credentials_store="file"'`); with released `ellmer` (>= 0.5.2), Tempest uses `OPENAI_API_KEY`.
 
 ### Search providers
 

@@ -27,7 +27,7 @@ Package-specific conventions:
 - Use S7 for validated value boundaries, including `TempestConfig` and evidence
   records such as claims, evidence spans, disputes, and sources.
 - Prefer the current public research adapters and constructors
-  (`tempest_config()`, `tempest_research_workspace()`, `tempest_retriever()`,
+  (`tempest_config()`, `tempest_research_workspace()`, `tempest_resource()`,
   and `tempest_expert()`) over reaching into R6 internals from host apps.
 - Keep Co-STORM evidence claim-centered. Unknown source IDs, weak support, and
   malformed structured output should be flagged explicitly rather than silently

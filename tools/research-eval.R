@@ -1082,8 +1082,7 @@ research_eval_optimize <- function(
 
   research_eval_load_tempest_checkout(package_dir)
   producer <- getFromNamespace("tempest_make_dsprrr_modules", "tempest")
-  config <- getExportedValue("tempest", "tempest_config")()
-  baseline_module <- producer(config)$verify_claim_support
+  baseline_module <- producer()$verify_claim_support
   baseline_identity <- research_eval_program_identity(baseline_module)
   baseline_program_id <- baseline_identity$id
 

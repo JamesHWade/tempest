@@ -864,7 +864,7 @@ test_that("promotion persistence errors do not expose malformed JSON", {
       file.path(path, "bundle.json")
     )
   )
-  manifest$manifest_digest <- tempest:::tempest_promotion_digest(manifest)
+  manifest$manifest_digest <- tempest:::tempest_product_sha256_id(manifest)
   tempest:::tempest_promotion_write_json(
     file.path(path, "manifest.json"),
     manifest
@@ -899,7 +899,7 @@ test_that("promotion manifest requires an exact numeric current version", {
     )
     manifest["schema_version"] <- list(values[[index]])
     core <- manifest[setdiff(names(manifest), "manifest_digest")]
-    manifest$manifest_digest <- tempest:::tempest_promotion_digest(core)
+    manifest$manifest_digest <- tempest:::tempest_product_sha256_id(core)
     tempest:::tempest_promotion_write_json(
       file.path(path, "manifest.json"),
       manifest
@@ -938,7 +938,7 @@ test_that("promotion manifest requires an exact numeric current version", {
   manifest <- jsonlite::fromJSON(manifest_path, simplifyVector = FALSE)
   manifest <- manifest[c(2L, 1L, seq.int(3L, length(manifest)))]
   core <- manifest[setdiff(names(manifest), "manifest_digest")]
-  manifest$manifest_digest <- tempest:::tempest_promotion_digest(core)
+  manifest$manifest_digest <- tempest:::tempest_product_sha256_id(core)
   tempest:::tempest_promotion_write_json(manifest_path, manifest)
   expect_error(
     tempest_read_promotion_bundle(

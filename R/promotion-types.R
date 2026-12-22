@@ -20,18 +20,6 @@ tempest_promotion_abort <- function(
   )
 }
 
-tempest_promotion_digest <- function(value) {
-  tempest_product_sha256_id(value)
-}
-
-tempest_promotion_nullable <- function(value) {
-  tempest_product_nullable(value)
-}
-
-tempest_promotion_nullable_tree <- function(value) {
-  tempest_product_nullable_tree(value)
-}
-
 tempest_promotion_record_fields <- function() {
   list(
     Source = c(
@@ -115,22 +103,6 @@ tempest_promotion_record_id_field <- function(record_class) {
       "Unknown promotion record class {.val {record_class}}."
     )
   )
-}
-
-tempest_promotion_claim_proof_fields <- function() {
-  tempest_claim_record_fields()
-}
-
-tempest_promotion_resource_proof_fields <- function() {
-  tempest_resource_record_fields()
-}
-
-tempest_promotion_evidence_span_proof_fields <- function() {
-  tempest_evidence_span_record_fields()
-}
-
-tempest_promotion_claim_support_proof_fields <- function() {
-  tempest_claim_support_record_fields()
 }
 
 tempest_promotion_proof_fields <- function() {
@@ -577,8 +549,8 @@ tempest_promotion_bundle_validation_message <- function(self) {
       )
       if (
         !identical(
-          tempest_promotion_digest(self@records),
-          tempest_promotion_digest(expected_records)
+          tempest_product_sha256_id(self@records),
+          tempest_product_sha256_id(expected_records)
         )
       ) {
         stop("promotion records do not match the exact stage-bound proof")
@@ -608,7 +580,7 @@ tempest_promotion_bundle_validation_message <- function(self) {
         self@claim_ids,
         self@records
       )
-      if (!identical(self@bundle_id, tempest_promotion_digest(payload))) {
+      if (!identical(self@bundle_id, tempest_product_sha256_id(payload))) {
         stop("bundle_id does not match the exact bundle payload")
       }
       NULL
@@ -942,7 +914,7 @@ tempest_promotion_bundle <- function(research, claim_ids = NULL) {
   )
   TempestPromotionBundle(
     schema_version = tempest_promotion_schema_version,
-    bundle_id = tempest_promotion_digest(payload),
+    bundle_id = tempest_product_sha256_id(payload),
     schema_build_digest = tempest_promotion_schema_build_digest,
     research_run_id = manifest@research_run_id,
     min_support_score = min_support_score,

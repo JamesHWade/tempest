@@ -401,14 +401,6 @@ TempestRetriever <- R6::R6Class(
       )
     },
 
-    get_source_text = function(source_id) {
-      src <- self$workspace$get_retrieved_source(source_id)
-      if (is.null(src)) {
-        return(NA_character_)
-      }
-      src$content_text %||% NA_character_
-    },
-
     list_retrieved_sources = function() {
       self$workspace$list_retrieved_sources()
     },

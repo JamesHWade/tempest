@@ -586,12 +586,7 @@ tempest_program_set <- function(
 ) {
   builtin <- is.null(programs)
   if (builtin) {
-    programs <- tempest_make_dsprrr_modules(NULL)
-    if (is.null(programs)) {
-      tempest_program_set_abort(
-        "Could not construct the builtin Tempest dsprrr programs."
-      )
-    }
+    programs <- tempest_make_dsprrr_modules()
   } else if (is.null(path)) {
     tempest_program_set_abort(
       "{.arg path} is required when supplying custom programs."

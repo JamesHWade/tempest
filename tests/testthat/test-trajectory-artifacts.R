@@ -230,7 +230,7 @@ test_that("closed reviews reject obsolete schemas and inconsistent publication j
     ),
     preserve_order = FALSE
   )
-  values$review_id <- tempest_trajectory_digest(do.call(
+  values$review_id <- tempest_product_sha256_id(do.call(
     tempest_trajectory_review_payload,
     values[setdiff(names(values), "review_id")]
   ))
@@ -337,7 +337,7 @@ test_that("reconstructed reviews enforce bounded and canonical input identities"
     preserve_order = FALSE
   )
   rebuild <- function(values) {
-    values$review_id <- tempest_trajectory_digest(do.call(
+    values$review_id <- tempest_product_sha256_id(do.call(
       tempest_trajectory_review_payload,
       values[setdiff(names(values), "review_id")]
     ))
@@ -411,7 +411,7 @@ test_that("decision labels retain the store bounds in reconstructed reviews", {
     for (label in c(strrep("a", 1025L), "line\nbreak", " padded ")) {
       altered <- values
       altered$knowledge$acceptance[[field]] <- label
-      altered$review_id <- tempest_trajectory_digest(do.call(
+      altered$review_id <- tempest_product_sha256_id(do.call(
         tempest_trajectory_review_payload,
         altered[setdiff(names(altered), "review_id")]
       ))
@@ -533,7 +533,7 @@ test_that("trajectory review records and validates @extra$graft consultations", 
     bad_values$knowledge$consultations$items,
     preserve_order = TRUE
   )
-  bad_values$review_id <- tempest:::tempest_trajectory_digest(do.call(
+  bad_values$review_id <- tempest:::tempest_product_sha256_id(do.call(
     tempest:::tempest_trajectory_review_payload,
     bad_values[setdiff(names(bad_values), "review_id")]
   ))

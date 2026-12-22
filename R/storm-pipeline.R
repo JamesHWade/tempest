@@ -1253,7 +1253,6 @@ tempest_storm_stage_write <- function(ctx) {
       config = ctx$config,
       programs = ctx$programs,
       parallel = ctx$parallel_writing,
-      verbose = ctx$verbose,
       record_stage = tempest_storm_stage_recorder(ctx)
     )
     parts <- purrr::map_chr(section_results, "markdown")
@@ -1281,7 +1280,6 @@ tempest_storm_stage_write <- function(ctx) {
       verified_evidence = verified_evidence,
       verified_facts = lead_facts,
       min_support_score = ctx$config@min_support_score,
-      verbose = ctx$verbose,
       record_stage = tempest_storm_stage_recorder(
         ctx,
         function(next_state, output) {

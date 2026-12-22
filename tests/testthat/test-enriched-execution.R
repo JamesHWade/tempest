@@ -108,10 +108,7 @@ test_that("the OpenAI image callback writes a PNG through the Images API", {
   local_mocked_bindings(
     tempest_openai_image_perform = function(request) {
       seen$request <- request
-      seen$request_headers <- paste(
-        capture.output(httr2::req_dry_run(request, redact_headers = FALSE)),
-        collapse = "\n"
-      )
+      seen$request_headers <- httr2::req_get_headers(request, "reveal")
       httr2::response(
         status_code = 200L,
         url = request$url,
@@ -145,7 +142,10 @@ test_that("the OpenAI image callback writes a PNG through the Images API", {
     "https://api.openai.com/v1/images/generations"
   )
   expect_identical(seen$request$method, "POST")
-  expect_match(seen$request_headers, "offline-test-key", fixed = TRUE)
+  expect_identical(
+    seen$request_headers$Authorization,
+    "Bearer offline-test-key"
+  )
   request_body <- seen$request$body$data
   expect_identical(request_body$model, "gpt-image-2.6-flare")
   expect_identical(request_body$prompt, "A small research illustration.")

@@ -141,34 +141,6 @@ tempest_support_statuses <- function() {
   )
 }
 
-tempest_execution_path <- function(value) {
-  tempest_research_manifest_choice(
-    value,
-    "execution_path",
-    tempest_execution_paths()
-  )
-}
-
-tempest_support_status <- function(value) {
-  tempest_research_manifest_choice(
-    value,
-    "support_status",
-    tempest_support_statuses()
-  )
-}
-
-tempest_research_provenance_record <- function(
-  execution_path,
-  support_status
-) {
-  # These dimensions are recorded independently. In particular, callers must
-  # establish the governed-path conditions; executing dsprrr is not enough.
-  list(
-    execution_path = tempest_execution_path(execution_path),
-    support_status = tempest_support_status(support_status)
-  )
-}
-
 tempest_research_manifest_digest <- function(value) {
   value <- tempest_research_manifest_string(value, "config_digest")
   if (!grepl("^sha256:[a-f0-9]{64}$", value)) {
@@ -180,10 +152,6 @@ tempest_research_manifest_digest <- function(value) {
     )
   }
   value
-}
-
-tempest_research_manifest_sensitive_name <- function(value) {
-  tempest_research_sensitive_name(value)
 }
 
 tempest_research_manifest_list_names <- function(value, path) {
@@ -936,7 +904,7 @@ tempest_research_config_without_credentials <- function(
   }
   keep <- !vapply(
     value_names,
-    tempest_research_manifest_sensitive_name,
+    tempest_research_sensitive_name,
     logical(1)
   )
   value <- value[keep]

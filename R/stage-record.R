@@ -149,7 +149,6 @@ tempest_stage_policy <- function(stage) {
 }
 
 tempest_stage_failure_message <- function(
-  error = NULL,
   kind = c("execution", "validation", "fallback", "commit", "cancelled")
 ) {
   kind <- match.arg(kind)
@@ -903,26 +902,22 @@ tempest_stage_record_validation_message <- function(self) {
   )
 }
 
-tempest_stage_prop_string <- function(default = NA_character_) {
-  S7::new_property(S7::class_character, default = default)
-}
-
 TempestStageRecord <- S7::new_class(
   "TempestStageRecord",
   properties = list(
-    stage = tempest_stage_prop_string(),
-    attempt_id = tempest_stage_prop_string(),
+    stage = tempest_product_prop_chr(),
+    attempt_id = tempest_product_prop_chr(),
     status = prop_enum(tempest_stage_statuses()),
     output_reference = S7::new_property(S7::class_list, default = list()),
-    program_artifact_id = tempest_stage_prop_string(),
-    governed_procedure_revision_id = tempest_stage_prop_string(),
+    program_artifact_id = tempest_product_prop_chr(),
+    governed_procedure_revision_id = tempest_product_prop_chr(),
     trace_references = S7::new_property(S7::class_list, default = list()),
-    started_at = tempest_stage_prop_string(),
-    completed_at = tempest_stage_prop_string(),
-    failure_class = tempest_stage_prop_string(),
-    failure_message = tempest_stage_prop_string(),
+    started_at = tempest_product_prop_chr(),
+    completed_at = tempest_product_prop_chr(),
+    failure_class = tempest_product_prop_chr(),
+    failure_message = tempest_product_prop_chr(),
     fallback_policy = prop_enum(tempest_stage_fallback_policies()),
-    fallback_implementation = tempest_stage_prop_string(),
+    fallback_implementation = tempest_product_prop_chr(),
     fallback_taken = S7::new_property(S7::class_logical, default = FALSE),
     execution_path = prop_enum(tempest_execution_paths()),
     support_status = prop_enum(tempest_support_statuses(), "unknown"),
@@ -1118,10 +1113,7 @@ tempest_stage_record_succeed <- function(
       "execution"
     }
     failure_class <- tempest_stage_failure_class(primary_error, failure_kind)
-    failure_message <- tempest_stage_failure_message(
-      primary_error,
-      failure_kind
-    )
+    failure_message <- tempest_stage_failure_message(failure_kind)
     fallback_implementation <- policy$fallback_implementation
   }
   tempest_stage_record(
@@ -1163,7 +1155,7 @@ tempest_stage_record_fail <- function(
     started_at = record@started_at,
     completed_at = completed_at,
     failure_class = tempest_stage_failure_class(error, kind),
-    failure_message = tempest_stage_failure_message(error, kind),
+    failure_message = tempest_stage_failure_message(kind),
     fallback_policy = record@fallback_policy,
     fallback_implementation = if (isTRUE(fallback_taken)) {
       policy$fallback_implementation
