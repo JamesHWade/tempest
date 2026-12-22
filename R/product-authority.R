@@ -30,10 +30,6 @@ tempest_product_authority_expert_ids <- function(experts) {
   )
 }
 
-tempest_product_authority_deputy_terminal_statuses <- function() {
-  tempest_deputy_terminal_statuses()
-}
-
 tempest_product_authority_validate_delegation_parents <- function(
   traces,
   abort_fn,
@@ -573,9 +569,7 @@ tempest_product_authority_deputy_manifest_traces <- function(
         "A Deputy run trace must use its exact run ID as trace ID."
       )
     }
-    if (
-      !trace$status %in% tempest_product_authority_deputy_terminal_statuses()
-    ) {
+    if (!trace$status %in% tempest_deputy_terminal_statuses()) {
       tempest_stage_record_abort(
         "A Deputy run trace must carry one exact terminal status."
       )

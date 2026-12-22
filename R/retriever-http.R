@@ -170,16 +170,6 @@ tempest_validate_fetch_url <- function(url, resolver = tempest_resolve_host) {
   url
 }
 
-tempest_url_is_safe <- function(url) {
-  tryCatch(
-    {
-      normalized <- tempest_normalize_url(url)
-      !is.na(normalized) && nzchar(normalized)
-    },
-    error = function(e) FALSE
-  )
-}
-
 tempest_fetch_positive <- function(value, arg) {
   if (
     !is.numeric(value) ||
@@ -422,19 +412,11 @@ tempest_ragnar_store_build_index <- function(store) {
 tempest_fetch_url_text <- function(url, user_agent = NULL) {
   url <- tempest_retriever_require_url(url)
 
-  # Use ragnar's read_as_markdown when available (preferred)
+  # ragnar is optional; without it, extract plain text and leave the title NA.
   if (tempest_has("ragnar")) {
-    result <- tempest_fetch_url_markdown(url, user_agent = user_agent)
-    # Return in same format as legacy, but include title
-    return(list(
-      kind = result$kind,
-      text = result$text,
-      title = result$title,
-      error = result$error
-    ))
+    return(tempest_fetch_url_markdown(url, user_agent = user_agent))
   }
 
-  # Legacy fallback when ragnar is not available
   resp <- tempest_http_get(url, user_agent = user_agent)
   ctype <- httr2::resp_header(resp, "content-type") %||% ""
 

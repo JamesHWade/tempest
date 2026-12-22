@@ -12,7 +12,6 @@ tempest_write_section <- function(
   verified_evidence = list(),
   verified_facts = facts_txt,
   min_support_score = 0.7,
-  verbose = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   subsections_txt <- tempest_subsections_markdown(subsections)
@@ -257,7 +256,6 @@ tempest_storm_section_job <- function(
   job,
   writer,
   module,
-  verbose = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   section_text <- tempest_write_section(
@@ -272,7 +270,6 @@ tempest_storm_section_job <- function(
     verified_evidence = job$verified_evidence,
     verified_facts = job$facts_text,
     min_support_score = job$min_support_score,
-    verbose = verbose,
     record_stage = record_stage
   )
   list(
@@ -291,7 +288,6 @@ tempest_write_sections_sequential <- function(
   jobs,
   writer,
   programs,
-  verbose = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   lapply(jobs, function(job) {
@@ -299,7 +295,6 @@ tempest_write_sections_sequential <- function(
       job,
       writer,
       module = programs$section_writing,
-      verbose = verbose,
       record_stage = record_stage
     )
   })
@@ -411,7 +406,6 @@ tempest_write_sections_parallel <- function(
               job,
               writer,
               module = programs$section_writing,
-              verbose = FALSE,
               record_stage = worker_record_stage
             ),
             error = NULL,
@@ -452,7 +446,6 @@ tempest_write_section_jobs <- function(
   config,
   programs,
   parallel = FALSE,
-  verbose = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   if (length(jobs) == 0) {
@@ -484,7 +477,6 @@ tempest_write_section_jobs <- function(
           jobs[[index]],
           writer,
           module = programs$section_writing,
-          verbose = verbose,
           record_stage = record_stage
         )
       }
@@ -496,7 +488,6 @@ tempest_write_section_jobs <- function(
     jobs,
     writer,
     programs = programs,
-    verbose = verbose,
     record_stage = record_stage
   )
 }
@@ -513,7 +504,6 @@ tempest_write_lead_section <- function(
   verified_evidence = list(),
   verified_facts = facts_txt,
   min_support_score = 0.7,
-  verbose = FALSE,
   record_stage = function(record, output = NULL) invisible(record)
 ) {
   stage_result <- tempest_execute_stage(

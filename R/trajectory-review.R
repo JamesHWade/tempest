@@ -214,14 +214,6 @@ tempest_trajectory_evidence_types <- function() {
   c("resource", "claim", "evidence_span", "claim_support", "dispute")
 }
 
-tempest_trajectory_digest <- function(value) {
-  tempest_product_sha256_id(value)
-}
-
-tempest_trajectory_nullable <- function(value) {
-  tempest_product_nullable(value)
-}
-
 tempest_trajectory_exact_record <- function(value, fields, noun) {
   if (
     !is.list(value) ||
@@ -387,7 +379,7 @@ tempest_trajectory_collection <- function(items, preserve_order = TRUE) {
     total = total,
     retained = as.integer(retained),
     omitted = as.integer(total - retained),
-    digest = tempest_trajectory_digest(items),
+    digest = tempest_product_sha256_id(items),
     items = unname(utils::head(items, retained))
   )
 }
@@ -430,7 +422,7 @@ tempest_trajectory_validate_collection <- function(
   ))
   if (
     identical(value$omitted, 0L) &&
-      !identical(value$digest, tempest_trajectory_digest(value$items))
+      !identical(value$digest, tempest_product_sha256_id(value$items))
   ) {
     tempest_trajectory_review_abort(
       "{noun} digest does not match its complete retained items."
@@ -476,7 +468,7 @@ tempest_trajectory_stage_output <- function(record) {
     return(list(
       kind = NULL,
       count = 0L,
-      digest = tempest_trajectory_digest(list())
+      digest = tempest_product_sha256_id(list())
     ))
   }
   list(
@@ -494,11 +486,11 @@ tempest_trajectory_stage_deputy_binding <- function(record) {
   list(
     run_id = references$deputy_run_id,
     session_id = references$deputy_session_id,
-    expert_id = tempest_trajectory_nullable(references$expert_id),
-    correlation_id = tempest_trajectory_nullable(references$correlation_id),
-    parent_run_id = tempest_trajectory_nullable(references$parent_run_id),
-    delegation_id = tempest_trajectory_nullable(references$delegation_id),
-    tool_call_id = tempest_trajectory_nullable(references$tool_call_id)
+    expert_id = tempest_product_nullable(references$expert_id),
+    correlation_id = tempest_product_nullable(references$correlation_id),
+    parent_run_id = tempest_product_nullable(references$parent_run_id),
+    delegation_id = tempest_product_nullable(references$delegation_id),
+    tool_call_id = tempest_product_nullable(references$tool_call_id)
   )
 }
 
@@ -511,15 +503,15 @@ tempest_trajectory_stage_item <- function(record) {
     deputy_binding = tempest_trajectory_stage_deputy_binding(record),
     status = record@status,
     started_at = record@started_at,
-    completed_at = tempest_trajectory_nullable(record@completed_at),
+    completed_at = tempest_product_nullable(record@completed_at),
     output = tempest_trajectory_stage_output(record),
     program_artifact_id = record@program_artifact_id,
-    governed_procedure_revision_id = tempest_trajectory_nullable(
+    governed_procedure_revision_id = tempest_product_nullable(
       record@governed_procedure_revision_id
     ),
-    failure_class = tempest_trajectory_nullable(record@failure_class),
+    failure_class = tempest_product_nullable(record@failure_class),
     fallback_policy = record@fallback_policy,
-    fallback_implementation = tempest_trajectory_nullable(
+    fallback_implementation = tempest_product_nullable(
       record@fallback_implementation
     ),
     fallback_taken = record@fallback_taken,
@@ -532,7 +524,7 @@ tempest_trajectory_stage_item <- function(record) {
 tempest_trajectory_agent_item <- function(trace) {
   fields <- tempest_trajectory_agent_fields()
   stats::setNames(
-    lapply(fields, \(field) tempest_trajectory_nullable(trace[[field]])),
+    lapply(fields, \(field) tempest_product_nullable(trace[[field]])),
     fields
   )
 }
@@ -640,7 +632,7 @@ tempest_trajectory_bundle_data <- function(research, promotion_bundle) {
 
 tempest_trajectory_claim_selection_digest <- function(claim_ids) {
   claim_ids <- unname(unlist(claim_ids, use.names = FALSE))
-  tempest_trajectory_digest(
+  tempest_product_sha256_id(
     unname(as.list(sort(claim_ids, method = "radix")))
   )
 }
@@ -1175,26 +1167,6 @@ tempest_trajectory_stage_finding_conditions <- function(record) {
   )
 }
 
-tempest_trajectory_stage_finding_counts <- function(stage_records) {
-  stage_records <- tempest_stage_records_validate(
-    stage_records,
-    allow_running = FALSE
-  )
-  codes <- names(tempest_trajectory_finding_severities())[1:6]
-  stages <- tempest_program_set_stages()
-  counts <- stats::setNames(
-    lapply(stages, \(stage) stats::setNames(as.list(rep(0L, 6L)), codes)),
-    stages
-  )
-  for (record in stage_records) {
-    conditions <- tempest_trajectory_stage_finding_conditions(record)
-    for (code in names(conditions)[conditions]) {
-      counts[[record@stage]][[code]] <- counts[[record@stage]][[code]] + 1L
-    }
-  }
-  counts
-}
-
 tempest_trajectory_findings <- function(stage_records, agents, linked_agents) {
   severities <- tempest_trajectory_finding_severities()
   findings <- unname(unlist(
@@ -1403,7 +1375,7 @@ tempest_trajectory_review <- function(
         c(
           list(
             schema_version = payload$schema_version,
-            review_id = tempest_trajectory_digest(payload)
+            review_id = tempest_product_sha256_id(payload)
           ),
           payload[setdiff(names(payload), "schema_version")]
         )

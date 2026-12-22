@@ -273,7 +273,7 @@ tempest_rethrow_dsprrr_contract <- function(condition) {
   invisible(condition)
 }
 
-tempest_make_dsprrr_modules <- function(config) {
+tempest_make_dsprrr_modules <- function() {
   query_type <- tempest_type_query_decomposition()
   personas_type <- tempest_type_personas()
   perspectives_type <- tempest_type_perspectives()

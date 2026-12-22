@@ -195,7 +195,7 @@ test_promotion_bundle <- local({
 
 test_promotion_resign_data <- function(data) {
   payload <- data[setdiff(names(data), "bundle_id")]
-  data$bundle_id <- tempest:::tempest_promotion_digest(payload)
+  data$bundle_id <- tempest:::tempest_product_sha256_id(payload)
   data
 }
 
@@ -207,7 +207,7 @@ test_promotion_rewrite_saved <- function(path, data) {
     data$bundle_id,
     tempest:::tempest_promotion_file_checksum(bundle_path)
   )
-  manifest$manifest_digest <- tempest:::tempest_promotion_digest(manifest)
+  manifest$manifest_digest <- tempest:::tempest_product_sha256_id(manifest)
   tempest:::tempest_promotion_write_json(
     file.path(path, "manifest.json"),
     manifest

@@ -209,6 +209,7 @@ test_that("former run persistence definitions have one product owner", {
   deleted <- c(
     "tempest_env_values",
     "tempest_env_snapshot",
+    "tempest_session_bundle_path",
     "tempest_session_bundle_require_files",
     "tempest_graft_snapshot_relative_path",
     "tempest_graft_snapshot_field_names",
@@ -224,7 +225,7 @@ test_that("former run persistence definitions have one product owner", {
   final_names <- original
   final_names[match(names(renames), original)] <- unname(renames)
   expected_counts <- c(
-    "costorm-persistence.R" = 34L,
+    "costorm-persistence.R" = 33L,
     "product-authority.R" = 11L,
     "product-persistence.R" = 15L,
     "product-report.R" = 5L,
@@ -244,7 +245,7 @@ test_that("former run persistence definitions have one product owner", {
 
   expect_identical(length(original), 150L)
   expect_identical(anyDuplicated(original), 0L)
-  expect_identical(sum(retained), 137L)
+  expect_identical(sum(retained), 136L)
   expect_identical(
     as.integer(table(factor(
       owners[retained],
@@ -266,7 +267,7 @@ test_that("former run persistence definitions have one product owner", {
       },
       integer(1)
     )
-    expect_identical(unname(retained_counts), rep(1L, 137L))
+    expect_identical(unname(retained_counts), rep(1L, 136L))
     retained_rows <- match(final_names[retained], definitions$name)
     expect_identical(
       definitions$owner[retained_rows],

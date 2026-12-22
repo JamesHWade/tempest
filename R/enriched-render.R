@@ -28,10 +28,6 @@ tempest_enriched_render_items <- function(value) {
   list()
 }
 
-tempest_enriched_render_safe_url <- function(value) {
-  tempest_safe_http_url(value)
-}
-
 tempest_enriched_render_local_file <- function(directory, relative_path) {
   relative_path <- tempest_enriched_render_text(relative_path)
   if (
@@ -202,9 +198,9 @@ tempest_enriched_render_sources <- function(sources) {
     if (!nzchar(title)) {
       title <- source_id
     }
-    url <- tempest_enriched_render_safe_url(value("url"))
+    url <- tempest_safe_http_url(value("url"))
     if (is.null(url)) {
-      url <- tempest_enriched_render_safe_url(value("locator"))
+      url <- tempest_safe_http_url(value("locator"))
     }
     snippet <- value("snippet")
     resource_kind <- value("resource_kind")
@@ -543,7 +539,7 @@ tempest_enriched_render_file_inventory <- function(directory) {
   ]
 }
 
-tempest_enriched_render_download_section <- function(directory, files) {
+tempest_enriched_render_download_section <- function(files) {
   manifest <- Filter(
     function(file) {
       tolower(basename(file$relative)) %in%
@@ -721,10 +717,7 @@ tempest_enriched_render <- function(bundle, directory) {
     )
   }
   source_content <- tempest_enriched_render_sources(sources)
-  download_content <- tempest_enriched_render_download_section(
-    directory,
-    inventory
-  )
+  download_content <- tempest_enriched_render_download_section(inventory)
 
   page <- htmltools::tags$html(
     lang = "en",

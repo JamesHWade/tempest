@@ -155,7 +155,7 @@ test_that("promotion and Graft preserve advisory claim-review proof", {
     changed_record[setdiff(names(changed_record), "review_id")]
   )
   changed$proof$claim_reviews[[1L]] <-
-    tempest:::tempest_promotion_claim_review_proof_row(changed_record)
+    tempest:::tempest_claim_review_json_record(changed_record)
   expect_error(
     tempest:::tempest_promotion_bundle_from_data(changed),
     class = "tempest_promotion_error"

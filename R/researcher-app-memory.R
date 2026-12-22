@@ -86,10 +86,6 @@ tempest_researcher_memory_read_record <- function(output_dir, report_id) {
   parsed
 }
 
-tempest_researcher_memory_status_badge <- function(status, stream = NULL) {
-  tempest_graft_memory_status_badge(status = status, stream = stream)
-}
-
 tempest_researcher_memory_sidebar_ui <- function(streams = character()) {
   stream_choices <- c(
     "None (fresh research)" = "",

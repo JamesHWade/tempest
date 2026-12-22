@@ -563,7 +563,6 @@ test_that("parallel writing preserves failed and retry stage records", {
       job,
       writer,
       module,
-      verbose,
       record_stage
     ) {
       record_stage(retry_running)

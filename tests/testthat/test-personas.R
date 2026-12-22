@@ -87,7 +87,7 @@ test_that("TempestSession stores selected expert profiles", {
 
   expect_length(session$experts, 2)
   expect_equal(
-    session$.__enclos_env__$private$get_expert_names(),
+    purrr::map_chr(session$experts, \(expert) expert@name),
     c(
       "Dr. Alice Smith",
       "Prof. Bob Jones"

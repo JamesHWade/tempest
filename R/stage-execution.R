@@ -1087,7 +1087,7 @@ tempest_stage_safe_error_parent <- function(error) {
 tempest_stage_signal <- function(error, record, kind) {
   failure_class <- tempest_stage_failure_class(error, kind)
   rlang::abort(
-    tempest_stage_failure_message(error, kind),
+    tempest_stage_failure_message(kind),
     class = tempest_condition_class(c(
       failure_class,
       "tempest_stage_execution_error"

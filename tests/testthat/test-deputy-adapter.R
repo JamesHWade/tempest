@@ -853,13 +853,6 @@ test_that("adapter identity and execution references never expose Agent", {
     "R6Class|AgentGenerator|<Agent>",
     perl = TRUE
   )
-
-  first$chat("Record a terminal reference")
-  execution_error <- tryCatch(
-    tempest:::tempest_deputy_chat_last_execution(first),
-    error = function(error) error
-  )
-  expect_s3_class(execution_error, "tempest_deputy_adapter_error")
 })
 
 test_that("sync, async, and stream transports carry exact completion IDs", {
@@ -1001,14 +994,6 @@ test_that("sync, async, and stream transports carry exact completion IDs", {
   expect_no_match(identity_json, "provider_turn", fixed = TRUE)
   expect_null(adapter$last_execution)
   expect_null(adapter$.tempest_deputy_last_execution)
-  last_execution_error <- tryCatch(
-    tempest:::tempest_deputy_chat_last_execution(adapter),
-    error = identity
-  )
-  expect_s3_class(
-    last_execution_error,
-    "tempest_deputy_adapter_error"
-  )
 })
 
 test_that("all transports discard stale provider turns", {

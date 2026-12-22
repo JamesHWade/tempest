@@ -318,10 +318,6 @@ tempest_stage_string_array <- function(
   value
 }
 
-tempest_generated_expert_scalar <- function(value, field, allow_empty = FALSE) {
-  tempest_stage_string(value, field, allow_empty = allow_empty)
-}
-
 tempest_generated_expert_profile <- function(value) {
   if (!is.list(value) || is.data.frame(value)) {
     tempest_abort(
@@ -329,20 +325,20 @@ tempest_generated_expert_profile <- function(value) {
       class = "tempest_stage_output_error"
     )
   }
-  name <- tempest_generated_expert_scalar(value$name, "name")
-  title <- tempest_generated_expert_scalar(value$title, "title")
-  affiliation <- tempest_generated_expert_scalar(
+  name <- tempest_stage_string(value$name, "name")
+  title <- tempest_stage_string(value$title, "title")
+  affiliation <- tempest_stage_string(
     value$affiliation,
     "affiliation",
     allow_empty = TRUE
   )
-  background <- tempest_generated_expert_scalar(
+  background <- tempest_stage_string(
     value$background,
     "background",
     allow_empty = TRUE
   )
   focus_areas <- tempest_stage_string_array(value$focus_areas, "focus_areas")
-  perspective <- tempest_generated_expert_scalar(
+  perspective <- tempest_stage_string(
     value$perspective,
     "perspective"
   )
@@ -407,7 +403,7 @@ tempest_normalize_perspectives <- function(x, topic, n_experts = NULL) {
       class = "tempest_stage_output_error"
     )
   }
-  title <- tempest_generated_expert_scalar(x$title, "title")
+  title <- tempest_stage_string(x$title, "title")
   perspectives <- x$perspectives
   if (
     !is.list(perspectives) ||
@@ -435,8 +431,8 @@ tempest_normalize_perspectives <- function(x, topic, n_experts = NULL) {
       "key_questions"
     )
     list(
-      name = tempest_generated_expert_scalar(p$name, "name"),
-      description = tempest_generated_expert_scalar(
+      name = tempest_stage_string(p$name, "name"),
+      description = tempest_stage_string(
         p$description,
         "description"
       ),

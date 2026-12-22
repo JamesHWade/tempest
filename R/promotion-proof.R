@@ -79,15 +79,15 @@ tempest_promotion_claim_row <- function(claim, supports) {
       claim@claim_type,
       claim@confidence,
       summary$status,
-      tempest_promotion_nullable(summary$score),
-      tempest_promotion_nullable(claim@contradiction_score),
-      tempest_promotion_nullable(claim@source_quality_score),
-      tempest_promotion_nullable(claim@retrieval_query),
-      tempest_promotion_nullable(claim@retrieval_step_id),
-      tempest_promotion_nullable(claim@perspective_id),
-      tempest_promotion_nullable(claim@expert_id),
-      tempest_promotion_nullable(claim@session_id),
-      tempest_promotion_nullable(claim@section_id),
+      tempest_product_nullable(summary$score),
+      tempest_product_nullable(claim@contradiction_score),
+      tempest_product_nullable(claim@source_quality_score),
+      tempest_product_nullable(claim@retrieval_query),
+      tempest_product_nullable(claim@retrieval_step_id),
+      tempest_product_nullable(claim@perspective_id),
+      tempest_product_nullable(claim@expert_id),
+      tempest_product_nullable(claim@session_id),
+      tempest_product_nullable(claim@section_id),
       claim@created_at,
       NULL,
       NULL,
@@ -104,13 +104,13 @@ tempest_promotion_span_row <- function(span, source_hash) {
       span@evidence_span_id,
       span@source_id,
       span@quote,
-      tempest_promotion_nullable(span@chunk_id),
-      tempest_promotion_nullable(span@start_offset),
-      tempest_promotion_nullable(span@end_offset),
-      tempest_promotion_nullable(span@page),
-      tempest_promotion_nullable(span@page),
-      tempest_promotion_nullable(span@section_heading),
-      tempest_promotion_nullable(span@relevance_score),
+      tempest_product_nullable(span@chunk_id),
+      tempest_product_nullable(span@start_offset),
+      tempest_product_nullable(span@end_offset),
+      tempest_product_nullable(span@page),
+      tempest_product_nullable(span@page),
+      tempest_product_nullable(span@section_heading),
+      tempest_product_nullable(span@relevance_score),
       span@extracted_by,
       "tempest.evidence-span/1",
       source_hash,
@@ -131,12 +131,12 @@ tempest_promotion_support_row <- function(support, span, source_hash) {
       tempest_promotion_evidence_span_id(support@evidence_span_id),
       tempest_promotion_support_type(support@verification_status),
       support@verification_status,
-      tempest_promotion_nullable(support@support_score),
+      tempest_product_nullable(support@support_score),
       support@rationale,
       locator$type,
       locator$value,
-      tempest_promotion_nullable(span@page),
-      tempest_promotion_nullable(span@page),
+      tempest_product_nullable(span@page),
+      tempest_product_nullable(span@page),
       span@quote,
       source_hash,
       span@extracted_by,
@@ -302,7 +302,7 @@ tempest_promotion_stage_output_ids <- function(record) {
 }
 
 tempest_promotion_resource_proof_row <- function(resource) {
-  tempest_promotion_nullable_tree(tempest_resource_record(
+  tempest_product_nullable_tree(tempest_resource_record(
     resource,
     include_content = TRUE
   ))
@@ -316,7 +316,7 @@ tempest_promotion_claim_proof_row <- function(claim) {
     NA_character_
   )
   row["verification_status"] <- list("unverified")
-  row <- tempest_promotion_nullable_tree(row)
+  row <- tempest_product_nullable_tree(row)
   for (field in c(
     "source_ids",
     "evidence_span_ids",
@@ -328,17 +328,11 @@ tempest_promotion_claim_proof_row <- function(claim) {
 }
 
 tempest_promotion_evidence_span_proof_row <- function(span) {
-  tempest_promotion_nullable_tree(tempest_evidence_span_to_list(span))
+  tempest_product_nullable_tree(tempest_evidence_span_to_list(span))
 }
 
 tempest_promotion_claim_support_proof_row <- function(support) {
-  tempest_promotion_nullable_tree(tempest_claim_support_to_list(support))
-}
-
-tempest_promotion_claim_review_proof_row <- function(review) {
-  record <- tempest_claim_review_record(review)
-  record$repair$source_ids <- unname(as.list(record$repair$source_ids))
-  record
+  tempest_product_nullable_tree(tempest_claim_support_to_list(support))
 }
 
 tempest_promotion_workspace_claim_reviews <- function(workspace) {
@@ -364,7 +358,7 @@ tempest_promotion_workspace_claim_reviews <- function(workspace) {
       )
     }
     S7::validate(review)
-    tempest_promotion_claim_review_proof_row(review)
+    tempest_claim_review_json_record(review)
   })
   ids <- vapply(rows, `[[`, character(1), "review_id")
   if (anyDuplicated(ids)) {
@@ -675,22 +669,22 @@ tempest_promotion_restore_proof <- function(proof) {
   )
   resource_rows <- tempest_promotion_proof_rows(
     proof$resources,
-    tempest_promotion_resource_proof_fields(),
+    tempest_resource_record_fields(),
     "Promotion resource proof"
   )
   claim_rows <- tempest_promotion_proof_rows(
     proof$claims,
-    tempest_promotion_claim_proof_fields(),
+    tempest_claim_record_fields(),
     "Promotion claim proof"
   )
   span_rows <- tempest_promotion_proof_rows(
     proof$evidence_spans,
-    tempest_promotion_evidence_span_proof_fields(),
+    tempest_evidence_span_record_fields(),
     "Promotion evidence-span proof"
   )
   support_rows <- tempest_promotion_proof_rows(
     proof$claim_supports,
-    tempest_promotion_claim_support_proof_fields(),
+    tempest_claim_support_record_fields(),
     "Promotion claim-support proof"
   )
   review_rows <- tempest_promotion_review_proof_rows(proof$claim_reviews)
@@ -753,7 +747,7 @@ tempest_promotion_restore_proof <- function(proof) {
     ),
     claim_reviews = unname(lapply(
       restored$claim_reviews,
-      tempest_promotion_claim_review_proof_row
+      tempest_claim_review_json_record
     ))
   )
   expected_rows <- list(

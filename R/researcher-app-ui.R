@@ -421,8 +421,8 @@ tempest_researcher_evidence_ui <- function(report) {
     if (!nzchar(title)) {
       title <- tempest_enriched_render_text(source$id, "Source")
     }
-    url <- tempest_enriched_render_safe_url(source$url) %||%
-      tempest_enriched_render_safe_url(source$locator)
+    url <- tempest_safe_http_url(source$url) %||%
+      tempest_safe_http_url(source$locator)
     tags$li(
       if (is.null(url)) {
         title

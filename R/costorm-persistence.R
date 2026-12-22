@@ -1418,10 +1418,6 @@ tempest_session_restore_internal <- function(
   session
 }
 
-tempest_session_bundle_path <- function(path, ...) {
-  file.path(path, ...)
-}
-
 tempest_session_bundle_write_json <- function(path, rel_path, value) {
   tempest_persistence_bundle_write_json(
     path,

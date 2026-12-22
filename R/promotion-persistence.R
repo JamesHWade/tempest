@@ -191,7 +191,7 @@ tempest_promotion_validate_manifest <- function(manifest) {
     )
   }
   core <- manifest[setdiff(fields, "manifest_digest")]
-  if (!identical(manifest$manifest_digest, tempest_promotion_digest(core))) {
+  if (!identical(manifest$manifest_digest, tempest_product_sha256_id(core))) {
     tempest_promotion_persistence_abort(
       "Promotion manifest digest does not match its exact contents."
     )
@@ -262,7 +262,7 @@ tempest_save_promotion_bundle <- function(bundle, path) {
   tempest_promotion_write_json(bundle_path, data)
   checksum <- tempest_promotion_file_checksum(bundle_path)
   manifest <- tempest_promotion_manifest_core(bundle@bundle_id, checksum)
-  manifest$manifest_digest <- tempest_promotion_digest(manifest)
+  manifest$manifest_digest <- tempest_product_sha256_id(manifest)
   tempest_promotion_write_json(file.path(staging, "manifest.json"), manifest)
   Sys.chmod(file.path(staging, tempest_promotion_bundle_files()), mode = "0600")
   if (!tempest_promotion_install(staging, path)) {

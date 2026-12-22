@@ -394,12 +394,6 @@ test_costorm_deputy_trace <- function(
   trace
 }
 
-test_record_costorm_deputy_trace <- function(session, ...) {
-  trace <- test_costorm_deputy_trace(...)
-  tempest:::tempest_session_record_deputy_trace(session, trace)
-  tempest:::tempest_costorm_deputy_trace(trace)
-}
-
 # Give a fake TempestSession the R6 private layout the internal session
 # accessors read, so stubs exercise the same code path as a real session.
 test_session_private <- function(session, ..., .methods = list()) {

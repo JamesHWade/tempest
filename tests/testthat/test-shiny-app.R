@@ -1482,34 +1482,37 @@ test_that("session archive validation rejects unsafe entries and large files", {
   app <- source_shiny_modules()
 
   expect_equal(
-    app$session_archive_listing_is_safe("session.json", 100),
+    tempest:::tempest_session_archive_listing_is_safe("session.json", 100),
     TRUE
   )
   expect_equal(
-    app$session_archive_listing_is_safe("../session.json", 100),
+    tempest:::tempest_session_archive_listing_is_safe("../session.json", 100),
     FALSE
   )
   expect_equal(
-    app$session_archive_listing_is_safe(
+    tempest:::tempest_session_archive_listing_is_safe(
       c("session.json", "session.json"),
       c(100, 100)
     ),
     FALSE
   )
   expect_equal(
-    app$session_archive_listing_is_safe("session.json", 51 * 1024^2),
+    tempest:::tempest_session_archive_listing_is_safe(
+      "session.json",
+      51 * 1024^2
+    ),
     FALSE
   )
   expect_equal(
-    app$session_archive_listing_is_safe("unexpected.txt", 100),
+    tempest:::tempest_session_archive_listing_is_safe("unexpected.txt", 100),
     TRUE
   )
   expect_equal(
-    app$session_archive_listing_is_safe("/session.json", 100),
+    tempest:::tempest_session_archive_listing_is_safe("/session.json", 100),
     FALSE
   )
   expect_equal(
-    app$session_archive_listing_is_safe("a/./session.json", 100),
+    tempest:::tempest_session_archive_listing_is_safe("a/./session.json", 100),
     FALSE
   )
 })
@@ -1591,7 +1594,7 @@ test_that("Shiny session storage is isolated, private, and quota-bound", {
   second <- app$session_storage_root(list(token = "../session-two"))
   on.exit(unlink(c(first, second), recursive = TRUE, force = TRUE), add = TRUE)
   writeLines("private", file.path(first, "private.txt"))
-  app$session_secure_permissions(first)
+  tempest:::tempest_session_archive_secure_permissions(first)
 
   expect_false(identical(first, second))
   expect_equal(file.exists(file.path(second, "private.txt")), FALSE)
@@ -1605,7 +1608,7 @@ test_that("Shiny session storage is isolated, private, and quota-bound", {
     )
   }
   expect_error(
-    app$session_bundle_enforce_quota(first, max_bytes = 1),
+    tempest:::tempest_session_archive_enforce_quota(first, max_bytes = 1),
     "storage quota"
   )
   expect_equal(dir.exists(first), FALSE)

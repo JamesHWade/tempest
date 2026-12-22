@@ -244,7 +244,7 @@ tempest_trajectory_validate_stage <- function(stage, programs, product) {
   if (
     is.null(stage$output$kind) &&
       identical(stage$output$count, 0L) &&
-      !identical(stage$output$digest, tempest_trajectory_digest(list()))
+      !identical(stage$output$digest, tempest_product_sha256_id(list()))
   ) {
     tempest_trajectory_review_abort(
       "A trajectory empty output must retain its canonical digest."
@@ -421,11 +421,7 @@ tempest_trajectory_validate_stage_trust <- function(
   invisible(stage)
 }
 
-tempest_trajectory_validate_agent <- function(
-  agent,
-  product,
-  knowledge
-) {
+tempest_trajectory_validate_agent <- function(agent, product) {
   tempest_trajectory_exact_record(
     agent,
     tempest_trajectory_agent_fields(),
@@ -477,7 +473,7 @@ tempest_trajectory_validate_agent <- function(
       "A trajectory Deputy agent cannot retain a program artifact."
     )
   }
-  statuses <- tempest_product_authority_deputy_terminal_statuses()
+  statuses <- tempest_deputy_terminal_statuses()
   if (!agent$status %in% statuses) {
     tempest_trajectory_review_abort("Trajectory agent status is invalid.")
   }
@@ -1772,8 +1768,7 @@ tempest_trajectory_review_validation_message <- function(self) {
       invisible(lapply(
         self@agent_runs$items,
         tempest_trajectory_validate_agent,
-        product = self@product,
-        knowledge = self@knowledge
+        product = self@product
       ))
       deputy_run_ids <- vapply(
         self@agent_runs$items,
@@ -1864,7 +1859,7 @@ tempest_trajectory_review_validation_message <- function(self) {
         self@findings
       )
       tempest_trajectory_plain_value(payload)
-      if (!identical(self@review_id, tempest_trajectory_digest(payload))) {
+      if (!identical(self@review_id, tempest_product_sha256_id(payload))) {
         stop("review_id does not match the complete bounded projection")
       }
       NULL

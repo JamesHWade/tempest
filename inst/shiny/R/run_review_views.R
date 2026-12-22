@@ -153,10 +153,6 @@ run_review_stage_has_attention <- function(stage, attention_ids) {
   )
 }
 
-run_review_join_matched_fields <- function(join) {
-  tempest:::tempest_trajectory_join_matched_fields(join)
-}
-
 run_review_authoritative_agent_indices <- function(stage, joins, agents) {
   tempest:::tempest_trajectory_authoritative_agent_indices(stage, joins, agents)
 }
@@ -475,10 +471,6 @@ run_review_agent_table_ui <- function(agents, label, lane) {
       )
     )
   )
-}
-
-run_review_progress_record <- function(event) {
-  tempest:::tempest_trajectory_progress_record(event)
 }
 
 run_review_event_records <- function(events) {

@@ -23,10 +23,6 @@ tempest_research_expert_id <- function(value, arg) {
   value
 }
 
-tempest_research_expert_prop_chr_vec <- function() {
-  S7::new_property(S7::class_character, default = character())
-}
-
 tempest_research_expert_authored_fields <- function() {
   c(
     "name",
@@ -56,8 +52,8 @@ TempestExpertProfile <- S7::new_class(
     title = tempest_product_prop_chr(),
     description = tempest_product_prop_chr(),
     instructions = tempest_product_prop_chr(),
-    focus_areas = tempest_research_expert_prop_chr_vec(),
-    initial_questions = tempest_research_expert_prop_chr_vec(),
+    focus_areas = prop_chr_vec(),
+    initial_questions = prop_chr_vec(),
     schema_version = S7::new_property(S7::class_integer, default = 2L)
   )
 )

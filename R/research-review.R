@@ -717,7 +717,7 @@ tempest_research_review_existing_for_claim <- function(
   NULL
 }
 
-tempest_research_review_model_failure <- function(step, error) {
+tempest_research_review_model_failure <- function(step) {
   tempest_research_review_abort(
     "The {.val {step}} scientific review request failed; no claim reviews were committed.",
     class = "tempest_research_review_model_error"
@@ -761,7 +761,7 @@ tempest_research_review_run_reviewer <- function(
       if (inherits(error, "tempest_research_review_error")) {
         stop(error)
       }
-      tempest_research_review_model_failure("reviewer", error)
+      tempest_research_review_model_failure("reviewer")
     }
   )
 }
@@ -1091,7 +1091,7 @@ tempest_research_review_run_claim <- function(
         if (inherits(error, "tempest_research_review_error")) {
           stop(error)
         }
-        tempest_research_review_model_failure("adjudicator", error)
+        tempest_research_review_model_failure("adjudicator")
       }
     )
   })

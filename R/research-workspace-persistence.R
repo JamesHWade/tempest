@@ -42,12 +42,6 @@ tempest_research_workspace_dispute_record <- function(dispute) {
   )
 }
 
-tempest_research_workspace_claim_review_record <- function(review) {
-  record <- tempest_claim_review_record(review)
-  record$repair$source_ids <- unname(as.list(record$repair$source_ids))
-  record
-}
-
 tempest_research_workspace_validate_noncontent <- function(
   workspace,
   action = c("snapshot", "restore")
@@ -197,7 +191,7 @@ tempest_research_workspace_snapshot <- function(workspace) {
     ),
     claim_reviews = lapply(
       workspace$list_claim_reviews(),
-      tempest_research_workspace_claim_review_record
+      tempest_claim_review_json_record
     )
   )
   snapshot <- tryCatch(

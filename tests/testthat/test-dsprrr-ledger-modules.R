@@ -1,13 +1,11 @@
 test_that("module factory includes extract_claims and verify_claim_support", {
-  cfg <- tempest_config()
-  modules <- tempest_make_dsprrr_modules(cfg)
+  modules <- tempest_make_dsprrr_modules()
   expect_contains(names(modules), c("extract_claims", "verify_claim_support"))
   expect_no_match(names(modules), "^fact_extraction$")
 })
 
 test_that("extract_claims module accepts source context inputs", {
-  cfg <- tempest_config()
-  modules <- tempest_make_dsprrr_modules(cfg)
+  modules <- tempest_make_dsprrr_modules()
   inputs <- S7::prop(modules$extract_claims$signature, "inputs")
   input_names <- vapply(inputs, `[[`, character(1), "name")
   expect_equal(
@@ -24,7 +22,7 @@ test_that("extract_claims module accepts source context inputs", {
 })
 
 test_that("outline module inputs do not collide with output fields", {
-  modules <- tempest_make_dsprrr_modules(tempest_config())
+  modules <- tempest_make_dsprrr_modules()
   draft_inputs <- S7::prop(modules$draft_outline$signature, "inputs")
   refined_inputs <- S7::prop(modules$refined_outline$signature, "inputs")
 
@@ -39,7 +37,7 @@ test_that("outline module inputs do not collide with output fields", {
 })
 
 test_that("grounded writing programs separate observation and synthesis", {
-  modules <- tempest_make_dsprrr_modules(tempest_config())
+  modules <- tempest_make_dsprrr_modules()
   section_instructions <- S7::prop(
     modules$section_writing$signature,
     "instructions"
